@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#090b0e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="서리의 잔향">
+<meta name="mobile-web-app-capable" content="yes">
+<title>서리의 잔향 3.0 · 대성당의 심연</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23090b0e'/%3E%3Cpath d='M32 6 42 26 58 32 42 38 32 58 22 38 6 32 22 26Z' fill='%23162b3d' stroke='%23dfbf83' stroke-width='2.5'/%3E%3Cpath d='M32 18 39 32 32 46 25 32Z' fill='%239ef4ff'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='36' fill='%23090b0e'/%3E%3Cpath d='M90 18 118 72 162 90 118 108 90 162 62 108 18 90 62 72Z' fill='%23162b3d' stroke='%23dfbf83' stroke-width='6'/%3E%3Cpath d='M90 50 110 90 90 130 70 90Z' fill='%239ef4ff'/%3E%3C/svg%3E">
+<link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22%EC%84%9C%EB%A6%AC%EC%9D%98%20%EC%9E%94%ED%96%A5%20HD%22%2C%22short_name%22%3A%22%EC%84%9C%EB%A6%AC%EC%9D%98%20%EC%9E%94%ED%96%A5%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23090b0e%22%2C%22theme_color%22%3A%22%23090b0e%22%2C%22orientation%22%3A%22landscape%22%7D">
+<style>/*STYLE*/</style>
+</head>
+<body>
+<main id="game" aria-label="서리의 잔향 액션 RPG">
+<canvas id="field" aria-label="전투 지역인 잿빛 대성당. 화면 왼쪽으로 이동하고 오른쪽 버튼으로 공격합니다. H 키로 조작법을 엽니다."></canvas>
+<canvas id="fx" aria-hidden="true"></canvas>
+<div class="shade"></div>
+<header>
+ <svg class="crest" viewBox="0 0 56 78" fill="none" stroke="currentColor" aria-hidden="true">
+  <path d="M28 0 34 17 49 12 44 28 55 38 42 48 44 61 33 60 28 77 23 60 12 61 14 48 1 38 12 28 7 12 22 17Z" fill="#100e10c9"/>
+  <path d="M28 5 47 38 28 71 9 38Z M28 12 43 38 28 64 13 38Z"/>
+  <path d="M28 13V64 M13 30 43 46 M13 46 43 30 M23 21 28 27 33 21 M23 55 28 49 33 55 M17 27 19 33 12 35 M39 27 37 33 44 35 M17 49 19 43 12 41 M39 49 37 43 44 41" stroke-width="1.6"/>
+  <path d="M28 27 34 38 28 49 22 38Z" fill="#b8efff" stroke="#fff8db"/>
+ </svg>
+ <div><h1>서리의 잔향</h1><div id="className"><span id="level">Lv. 1</span><i></i><span id="heroTitle">서리술사</span></div></div>
+</header>
+<section id="region" aria-label="지역과 임무">
+ <div id="radar"><canvas id="map" width="380" height="380" aria-label="실시간 미니맵"></canvas></div>
+ <h2 id="realmTitle">잿빛 대성당</h2>
+ <div class="rule"></div>
+ <div id="objective"><i></i><b id="quest">봉인 해제</b> <em id="count">0 / 3</em></div>
+ <div id="detail">봉인 수호자 처치 &nbsp; 0 / 15</div>
+</section>
+
+<section id="sHud" hidden aria-label="서리 서바이버즈 상태">
+ <div id="sXp" role="progressbar" aria-label="경험치"><div id="sXpFill"></div><span id="sLv">Lv. 1</span></div>
+ <div id="sTop">
+  <div id="sLeft">
+   <div id="sHeroRow"><span id="sHeroBadge">❄ 서리술사</span><div id="sHpPill"><div id="sHpFill"></div><span id="sHpText">260 / 260</span></div></div>
+   <div id="sTray">
+    <div id="sWeapons" class="trayRow" aria-label="장착 무기"></div>
+    <div id="sPassives" class="trayRow" aria-label="장착 패시브"></div>
+   </div>
+  </div>
+  <div id="sCenter">
+   <div id="sTimer">00:00</div>
+   <div id="sWave">WAVE 1 · 대성당</div>
+  </div>
+  <div id="sRight">
+   <div class="statRow">
+    <div class="statPill"><span>☠</span><b id="sKills">0</b></div>
+    <div class="statPill gold"><span>🪙</span><b id="sGold">0</b></div>
+   </div>
+   <div id="sBtns">
+    <button id="sAutoBtn" title="자동 기본공격 켜기·끄기" aria-pressed="false">수동</button>
+    <button id="sLandBtn" title="가로 전체화면" aria-label="가로 전체화면">⛶</button>
+    <button id="sAudioBtn" title="소리 켜기·끄기 (M)" aria-label="소리 전환">🔊</button>
+    <button id="sPauseBtn" title="일시 정지 (Esc)" aria-label="일시 정지">❚❚</button>
+   </div>
+  </div>
+ </div>
+</section>
+
+<div id="boss" hidden><div id="bossName">망령 군주</div><div class="track"><span></span></div></div>
+<div id="notice" role="status"></div>
+<div id="hint" class="tips"></div>
+<div id="controls" aria-label="메뉴">
+ <button id="camera" title="시점 초기화 (C) · 우클릭 드래그로 회전" aria-label="시점 초기화"><svg viewBox="0 0 24 24"><path d="M4 7h4l2-3h4l2 3h5v12H3V7z"/><circle cx="12" cy="13" r="4"/></svg></button>
+ <button id="audio" aria-label="소리 끄기" title="소리 끄기 (M)" aria-pressed="true">
+ <svg viewBox="0 0 24 24"><path d="M4 9H8L13 5V19L8 15H4Z" fill="currentColor"/><path class="waves" d="M16 9Q19 12 16 15M18.5 6.5Q24 12 18.5 17.5"/><path class="off" d="M16 9L22 15M22 9L16 15"/></svg></button>
+ <button id="help" title="조작법 (H)" aria-label="조작법"><svg viewBox="0 0 24 24"><path d="M12 7C9 5 6 4 2 5V18Q7 17 12 20Q17 17 22 18V5Q17 4 12 7V20M6 9L9 10M15 10L18 9M6 13L9 14M15 14L18 13"/></svg></button>
+ <button id="pause" title="일시 정지 (Esc)" aria-label="일시 정지"><svg viewBox="0 0 24 24"><path stroke-width="3.7" d="M8 5V19M16 5V19"/></svg></button>
+</div>
+<div id="hud">
+ <div class="orb" id="health"><div class="liquid"><div></div></div><span>260 / 260</span></div>
+ <div id="deck">
+  <div class="topline"><span>◆</span></div>
+  <div id="skills" aria-label="기술"></div>
+  <div id="xp" title="가장 많이 처치한 봉인의 진행도"><div></div></div>
+ </div>
+ <div class="orb" id="mana"><div class="liquid"><div></div></div><span>120 / 120</span></div>
+</div>
+<div id="tooltip" hidden></div>
+<div id="stick" hidden><div></div></div>
+<div id="pad" aria-hidden="true"></div>
+
+<section id="lobby" data-lobby="1" hidden aria-label="캐릭터 선택 및 모드 로비">
+ <div id="showcaseTag">
+  <div id="showcaseRole">원거리 빙결 · 제어</div>
+  <div id="showcaseName">❄ 서리술사</div>
+  <div id="showcaseSkills">Q 서리 폭발 · E 얼음 가시 · Space 유령 걸음</div>
+ </div>
+ <div class="lobbyCard">
+  <div class="lobbyHead">
+   <button id="lobbyCrestBtn" class="crestBtn" title="성당의 문장" aria-label="성당의 문장">
+    <svg class="crest lobbyCrest" viewBox="0 0 56 78" fill="none" stroke="currentColor" aria-hidden="true">
+     <path d="M28 0 34 17 49 12 44 28 55 38 42 48 44 61 33 60 28 77 23 60 12 61 14 48 1 38 12 28 7 12 22 17Z" fill="#100e10c9"/>
+     <path d="M28 5 47 38 28 71 9 38Z M28 12 43 38 28 64 13 38Z"/>
+     <path d="M28 27 34 38 28 49 22 38Z" fill="#b8efff" stroke="#fff8db"/>
+    </svg>
+   </button>
+   <div style="text-align:left">
+    <div class="caption">FROSTFALL 3.0 · 대성당의 심연</div>
+    <h2>서리의 잔향</h2>
+   </div>
+   <div class="lobbyStats">
+    <span>🪙 <b id="lobbyGold">0</b>G</span>
+    <span>💎 <b id="lobbyShards">0</b></span>
+    <span>⏱ <b id="lobbyBestSurv">00:00</b></span>
+   </div>
+  </div>
+  <div class="rule"></div>
+  <div class="secTitle">영웅 선택 <small id="unlockCount"></small></div>
+  <div id="classGrid" class="classGrid" role="group" aria-label="영웅 선택"></div>
+  <div id="classDesc" class="classDesc" aria-live="polite"></div>
+  <div class="secTitle">전장 선택 <small id="realmHint"></small></div>
+  <div id="realms" role="group" aria-label="전장 선택"></div>
+  <div class="modeGrid">
+   <button id="btnPlaySurvivors" class="modeBtn featured">
+    <div class="modeTop"><strong>서리 서바이버즈</strong></div>
+    <p>10분 생존 · 무기 진화 · 무한 모드</p>
+   </button>
+   <button id="btnPlayClassic" class="modeBtn">
+    <div class="modeTop"><strong>잿빛 봉인 돌파</strong></div>
+    <p>세 봉인 해제 · 망령 군주 결전</p>
+   </button>
+  </div>
+  <div class="lobbyActions">
+   <button id="btnShop" class="primary">⚔ 영구 강화</button>
+   <button id="btnGear" class="primary">🛡 장비실</button>
+   <button id="btnCodex">📜 도감·업적</button>
+   <button id="btnSettings">⚙ 설정</button>
+   <button id="btnLandscape">↔ 가로</button>
+   <button id="btnInstallPwa" hidden>📲 설치</button>
+  </div>
+ </div>
+</section>
+
+<div id="loading" role="status">성당에 들어가는 중…</div>
+</main>
+<dialog id="panel" aria-labelledby="panelTitle"><div id="inner"></div></dialog>
+<script>
+'use strict';
+const resources=/*ASSETS*/;
+</script>
+<script>/*COMBAT*/</script>
+<script>/*GEOMETRY*/</script>
+<script>/*GPU*/</script>
+<script>/*SOFTWARE*/</script>
+<script>/*ACTORS*/</script>
+<script>/*ABBEY*/</script>
+<script>/*AUDIO*/</script>
+<script>/*RENDER*/</script>
+<script>/*SIGILS*/</script>
+<script>/*APP*/</script>
+</body></html>
