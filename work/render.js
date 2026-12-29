@@ -4,7 +4,10 @@ function createView(canvas,radar,art,play){
   const overlay=/** @type {HTMLCanvasElement} */(document.getElementById('fx')),c=overlay.getContext('2d'),m=radar.getContext('2d');
   let staticMesh=new Geometry(),worldKey='';
   const b=new Geometry(),rig=createActors();
-  const paladin=createPaladin(renderer,rig);
+  const heroModel=createHeroModel(renderer,rig);
+  // Show long weapons in profile so the bowstring and blade clear the face.
+  const restingYaw={ranger:.9,stormranger:.9,wraith:-.53,berserker:-.56,geomancer:-.53,
+    gunslinger:-.48,reaper:.32,valkyrie:-.25,assassin:.18,monk:-.35};
   const {sin,cos,PI,abs,min,max,hypot,exp,atan2}=Math,TAU=2*PI,iso=.74;
   const clamp=(v,a=0,d=1)=>max(a,min(d,v)),mix=(a,k,f)=>a+(k-a)*f;
   const angle=(a,d,f)=>a+atan2(sin(d-a),cos(d-a))*f;
@@ -209,7 +212,7 @@ function createView(canvas,radar,art,play){
     }
   }
   function signal(e){
-    paladin.signal(e);
+    heroModel.signal(e);
     const x=e.x,z=e.y/iso;
     const add=duration=>{if(effects.length<90)effects.push({...e,z,t:duration,duration})};
     if(e.type==='cast'){
@@ -278,7 +281,7 @@ function createView(canvas,radar,art,play){
     if(!s.dead){
       if(hero){
         if(showcase){
-          s.yaw=orbit.yaw+.46*sin(clock*.72);
+          s.yaw=orbit.yaw+(restingYaw[a.heroClass]??.09)+.22*sin(clock*.72);
         }else{
           if(s.swing>0){
             const next=s.swing+dt/(s.skill===0?.32:.49);
@@ -319,7 +322,7 @@ function createView(canvas,radar,art,play){
     b.tint=hurt>.65?[1.6,1.8,2,.7]:(a.frozen>0||frozenByTime)?[.19,.76,1,.56]:a.hit>0&&hero?[1,.19,.13,.46]:null;
     const drawTime=frozenByTime?0:clock;
     const pose={...s,time:drawTime,dt,attack,hurt,death:clamp(s.death),dash:clamp((a.dash||0)/.17)};
-    const out=(hero&&a.heroClass==='paladin'&&paladin.draw(b,pose,showcase,quality))||rig.draw(b,a,pose);
+    const out=(hero&&heroModel.draw(b,pose,showcase,quality,a.heroClass))||rig.draw(b,a,pose);
     b.tint=null;b.pop();
     if(s.dead)return;
     if(minion){
@@ -332,7 +335,8 @@ function createView(canvas,radar,art,play){
       ring(x,z,34,.9,pal.col);
       light([x,99,z],230,pal.rgb[0]*.32,pal.rgb[1]*.32,pal.rgb[2]*.32,96);
       if(out.tip){
-        glow(out.tip,attack?65:42,pal.hex,.9);glow(out.tip,18,'#ffffff',.85);
+        glow(out.tip,showcase?30:attack?65:42,pal.hex,showcase?.69:.9);
+        glow(out.tip,showcase?11:18,'#ffffff',.85);
         if(attack)light(out.tip,155,pal.rgb[0]*.55,pal.rgb[1]*.55,pal.rgb[2]*.55,82);
         if(s.skill===0&&attack>.12&&attack<.33){
           const strength=sin((attack-.12)*PI/.21);
@@ -728,7 +732,7 @@ function createView(canvas,radar,art,play){
   }
 
   function draw(g,dt,hover,dest,preview=null){
-    paladin.begin();
+    heroModel.begin();
     const key=g.mapSize||'classic';
     if(!embers||worldKey!==key)createWorld(g.boundary,key);
     updateQuality(performance.now());
@@ -898,14 +902,15 @@ function createView(canvas,radar,art,play){
     if((mapUpdate-=dt)<=0){minimap(g);mapUpdate=currentSurvivors?.1:.06}
   }
   function reset(){
-    paladin.reset();
+    heroModel.reset();
     poses.clear();hits.clear();lastSparks.clear();effects=[];particles=[];streaks=[];shake=flash=impact=red=0;
     focus[0]=1050;focus[2]=700/iso;goal={...home};orbit={...home};camera();mapUpdate=0;
   }
   function stats(){
-    const model=paladin.stats();
+    const model=heroModel.stats();
     return {
       triangles:lastTriangles+model.triangles,
+      heroModel:model,
       paladin:model,
       fps:Math.round(1000/max(1,frameMs)),
       frameMs:Number(frameMs.toFixed(1)),
@@ -916,5 +921,5 @@ function createView(canvas,radar,art,play){
     };
   }
   resize();
-  return {draw,signal,resize,input,dragTarget,pick,rotate,zoom,center,reset,stats,setShowcase,setPaladinQuality:paladin.setQuality,toWorld:(x,y)=>V3.ground(cam,x,y,w,h)};
+  return {draw,signal,resize,input,dragTarget,pick,rotate,zoom,center,reset,stats,setShowcase,setHeroQuality:heroModel.setQuality,toWorld:(x,y)=>V3.ground(cam,x,y,w,h)};
 }

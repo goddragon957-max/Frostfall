@@ -1,28 +1,27 @@
 'use strict';
 
-// The game embeds the two indexed meshes and selected motion tracks. Inflate them
-// only after a player selects the paladin, never during another hero's startup.
-async function inflatePaladin(encoded) {
+// Inflate only the requested mesh and motions of a selected hero.
+async function inflateHeroData(encoded) {
   const s=atob(encoded), bytes=new Uint8Array(s.length);
   for(let i=0;i<s.length;i++)bytes[i]=s.charCodeAt(i);
   const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'));
   return new Response(stream).arrayBuffer();
 }
 
-async function readPaladinMesh(encoded) {
-  const buffer=await inflatePaladin(encoded);
+async function readHeroMesh(encoded) {
+  const buffer=await inflateHeroData(encoded);
   const [count,length]=new Uint32Array(buffer,0,2);
   if(!count||count>65535||!length||length%3||8+40*count+2*length!==buffer.byteLength)
     throw Error('Invalid paladin mesh');
   return {vertices:new Uint8Array(buffer,8,count*40),indices:new Uint16Array(buffer,8+count*40,length)};
 }
 
-async function readPaladinRig(pack) {
+async function readHeroRig(pack) {
   const joints=pack.names.length, stride=joints*4+3;
-  const inverse=new Float32Array(await inflatePaladin(pack.inverse));
+  const inverse=new Float32Array(await inflateHeroData(pack.inverse));
   const clips={};
   await Promise.all(Object.entries(pack.clips).map(async ([name,entry])=>{
-    const data=new Int16Array(await inflatePaladin(entry.data));
+    const data=new Int16Array(await inflateHeroData(entry.data));
     if(data.length!==stride*entry.frames)throw Error('Invalid animation: '+name);
     clips[name]={...entry,data};
   }));
@@ -114,47 +113,110 @@ function paladinGear(b,rig,greatsword,rest){
   return out;
 }
 
-function createPaladin(renderer,actors){
-  const loaded={},loading={};
-  let quality='auto',assets,failed=false,hurt=0,ult=0;
+// PWA downloads are cached independently of service worker activation. This also
+// covers the very first selection on an installation that starts out online.
+async function fetchHeroPack(source,signal){
+  if(typeof source!=='string')return source;
+  const cache=typeof caches==='undefined'?null:await caches.open('frostfall-heroes-v1').catch(()=>null);
+  const hit=await cache?.match(source).catch(()=>null);
+  const response=hit||await fetch(source,{signal});
+  if(!response.ok)throw Error('Hero request failed '+response.status);
+  const copy=!hit&&cache?response.clone():null;
+  const stream=response.body.pipeThrough(new DecompressionStream('deflate'));
+  const pack=await new Response(stream).json();
+  if(copy)cache.put(source,copy).catch(()=>{});
+  return pack;
+}
+
+// Normalized contact frame in each source action. The game owns attack timing.
+const contactPhase={
+  sword_and_shield_attack:.46,sword_and_shield_slash:.445,double_dagger_stab:.45,
+  heavy_weapon_swing:.51,great_sword_slash:.51,great_sword_spin_attack:.62,great_sword_attack:.78,
+  sword_inward_slash:.57,thrust_slash:.28,fireball:.68,magic_2h_slam:.59,
+  magic_1h_forward:.43,magic_1h_sweep:.3,magic_2h_beam:.34,casting_spell:.75,
+  shooting_arrow:.79,bow_overdraw:.76,drawing_gun:.8,combo_punch:.39,jab_cross:.34
+};
+function createHeroModel(renderer,actors){
+  // The selected character and the previous one can share the GPU programs.
+  // Release old VAOs and abort stale requests when browsing many hero cards.
+  const recent=new Map();
   const compact=matchMedia('(pointer: coarse), (max-width: 900px)');
-  let state='idle',lod='classic',clip='',triangles=0;
-  async function prepare(){
+  let quality='auto',hurt=0,ult=0;
+  let id='',state='idle',lod='classic',clip='',triangles=0;
+  function discard(key){
+    const entry=recent.get(key);
+    if(!entry)return;
+    entry.controller.abort();
+    for(const mesh of Object.values(entry.meshes))renderer.releaseHeroMesh?.(mesh);
+    recent.delete(key);
+  }
+  function getEntry(key){
+    let entry=recent.get(key);
+    if(entry){
+      if(recent.size>1&&recent.keys().next().value===key){
+        recent.delete(key);recent.set(key,entry);
+      }
+      return entry;
+    }
+    if(recent.size>=2)discard(recent.keys().next().value);
+    const source=key==='paladin'?paladinPack:heroPacks[key];
+    const controller=new AbortController();
+    entry={meshes:{},loading:{},controller,pack:fetchHeroPack(source,controller.signal)};
+    recent.set(key,entry);
+    return entry;
+  }
+  async function prepare(pack){
     const texture=new Image();
-    texture.src=paladinPack.texture;
-    const [rig]=await Promise.all([readPaladinRig(paladinPack),texture.decode()]);
+    texture.src=pack.texture;
+    const [rig]=await Promise.all([readHeroRig(pack),texture.decode()]);
     return {texture,rig};
   }
-  function request(level){
-    if(loading[level])return;
-    assets??=prepare();
-    loading[level]=Promise.all([assets,readPaladinMesh(paladinPack[level])]).then(([data,mesh])=>{
-      loaded[level]={...data,mesh};
-    }).catch(error=>{
-      failed=true;
-      console.warn('Paladin assets unavailable, using the standard rig.',error);
-    });
+  async function request(entry,level){
+    entry.loading[level]=true;
+    try{
+      const pack=await entry.pack;
+      if(entry.controller.signal.aborted)return;
+      entry.assets??=prepare(pack);
+      const [data,mesh]=await Promise.all([entry.assets,readHeroMesh(pack[level])]);
+      entry.data=data;
+      entry.meshes[level]=mesh;
+    }catch(error){
+      if(entry.controller.signal.aborted)return;
+      entry.failed=true;
+      console.warn('Hero unavailable, using the standard rig.',error);
+    }
   }
-  function reset(){hurt=ult=0}
+  function reset(){
+    hurt=ult=0;
+    if(recent.get(id)?.failed)discard(id);
+  }
   function signal(e){
     if(e.type==='damage'&&e.target==='player')hurt=.24;
     if(e.type==='ult')ult=.82;
   }
   function begin(){
-    renderer.setPaladin?.(null);
-    state='idle';lod='classic';clip='';triangles=0;
+    renderer.setHero?.(null);
+    state='idle';lod='classic';clip='';triangles=0;id='';
   }
-  function draw(b,s,showcase,detail){
+  function draw(b,s,showcase,detail,hero){
+    id=hero;
     if(quality==='lite'){state='lite';return null}
-    if(failed||!renderer.setPaladin){state='fallback';return null}
+    if(!renderer.setHero||typeof DecompressionStream==='undefined'){state='fallback';return null}
+    const entry=getEntry(id);
+    if(entry.failed){state='fallback';return null}
     const wide=showcase&&detail===1&&!compact.matches;
-    const level=quality==='high'||(quality==='auto'&&wide)?'high':'low';
-    if(!loaded[level])request(level);
-    const active=loaded[level]?level:level==='high'?'low':'high';
-    if(!loaded[active]){state='loading';return null}
-    const {rig,mesh,texture}=loaded[active];
+    const level=quality==='high'||wide?'high':'low';
+    if(!entry.loading[level])request(entry,level);
+    const active=entry.meshes[level]?level:level==='high'?'low':'high';
+    const mesh=entry.meshes[active];
+    if(!mesh){state='loading';return null}
+    const {rig,texture}=entry.data;
     clip='idle';
-    rig.sample(clip,(s.time/rig.clips.idle.seconds)%1);
+    const idle=rig.clips.idle;
+    let phase=(s.time/idle.seconds)%1;
+    if(idle.id==='bow_overdraw')phase=.47-.43*Math.cos(phase*Math.PI*2);
+    if(idle.id==='magic_idle')phase=.38-.31*Math.cos(phase*Math.PI*2);
+    rig.sample(clip,phase);
     if(s.speed>.001){
       rig.sample('run',(s.walk/136)%1,s.speed);
       if(s.speed>.5)clip='run';
@@ -166,27 +228,30 @@ function createPaladin(renderer,actors){
       rest*=1-blend;
       rig.sample(name,t,blend);
     }
-    if(s.dash>0)action('block',.5,Math.min(1,s.dash*5));
+    if(s.dash>0)action('block',.3+.4*(1-s.dash),Math.min(1,s.dash*5));
     else if(ult>0){
       const t=1-ult/.82;
-      action('power',t,Math.sin(Math.PI*t)*2);
+      action(rig.clips.ult?'ult':'power',t,Math.sin(Math.PI*t)*2);
     }else if(s.attack>0){
-      // Map the contact pose to the engine's existing 21% hit and trail cue.
-      const t=s.attack,contact=s.skill===2?.445:.46;
-      const phase=t<.21?contact-(.21-t)*.58:contact+(t-.21)*.47;
-      action(s.skill===2?'slash':s.skill===1?'power':'attack',phase,Math.min(t*9,(1-t)*4));
+      const name=s.skill===2?'slash':s.skill===1?'power':'attack';
+      const t=s.attack,contact=contactPhase[rig.clips[name].id]??.45;
+      const phase=t<.21?contact-(.21-t)*.58:contact+(t-.21)*Math.min(.47,(1-contact)/.79);
+      action(name,phase,Math.min(t*9,(1-t)*4));
     }else if(hurt>0){
       const t=1-hurt/.24;
       action('hurt',t,.7*Math.sin(Math.PI*t));
     }
     hurt=Math.max(0,hurt-s.dt);ult=Math.max(0,ult-s.dt);
     rig.pose(b.m);
-    if(!renderer.setPaladin({mesh,texture,skin:rig.skin,tint:b.tint})){
-      failed=true;state='fallback';clip='';return null;
+    if(!renderer.setHero({mesh,texture,skin:rig.skin,tint:b.tint})){
+      entry.failed=true;state='fallback';clip='';return null;
     }
     state='ready';lod=active;triangles=mesh.indices.length/3;
-    return paladinGear(b,rig,actors.greatsword,rest);
+    return id==='paladin'?paladinGear(b,rig,actors.greatsword,rest):heroGear(b,rig,actors,id,s);
   }
-  function setQuality(value){quality=value;reset()}
-  return {draw,begin,signal,reset,setQuality,stats:()=>({quality,state,lod,clip,triangles})};
+  function setQuality(value){
+    quality=value;reset();
+    if(value==='lite')for(const key of recent.keys())discard(key);
+  }
+  return {draw,begin,signal,reset,setQuality,stats:()=>({id,quality,state,lod,clip,triangles})};
 }

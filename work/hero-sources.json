@@ -1,0 +1,94 @@
+{
+  "frost": {
+    "source": "eryndor-frostbough",
+    "sha256": "4e0e8231cf1c4a3eaae9f75d93fc8736504c18b8f10041734b55ed774e5b4e67"
+  },
+  "assassin": {
+    "source": "omid-bahrami",
+    "sha256": "f243d88bf1f9decfaeebcbec70ff4d40fdf24e12ee784eea85c4848b59b7d796"
+  },
+  "pyro": {
+    "source": "anahit-vardanyan",
+    "sha256": "33928c8cf0ea992578d52fc0df347495e8688492c891d9eeb4cfc020f720e8b5"
+  },
+  "wraith": {
+    "source": "armored-lich-vespera",
+    "sha256": "c71e68b8751d0d5951d3cda21a2064c2e564d171a4d18b2f8f2998127d261874"
+  },
+  "valkyrie": {
+    "source": "aelindra-solcrest",
+    "sha256": "807e8626f4f3e781c1bcaaacf9fd796e4d0d336472143f1e7d6803f24cf80353"
+  },
+  "ranger": {
+    "source": "galen-fernstride",
+    "sha256": "0ed493cd254546b048048aca3eea0866f91ab2902dfcf19fb67bfd71a4a8b788"
+  },
+  "stormcaller": {
+    "source": "storm-empress-villain-nyx",
+    "sha256": "96db9ab7a12e14cc3a246937aa5dc670cd2738d0a97dce9b56034b0782773d7c"
+  },
+  "reaper": {
+    "source": "armored-lich-chronos",
+    "sha256": "5bbb38a4efd503c458c3bfda2c9a52881fb809b576738e3a89fa755712f79fdc"
+  },
+  "berserker": {
+    "source": "borak-stonehoof",
+    "sha256": "aa2949f1450bf65fcb89550ab509eeff3a4b1abc96bc056ad70907cf17512b15"
+  },
+  "tide": {
+    "source": "thalassa-silvershore",
+    "sha256": "7ebe092460b209bbcf4f4e0b109d2f0e54d90736de92a10d681ad134a4b5ab70"
+  },
+  "geomancer": {
+    "source": "orlaith-skarn",
+    "sha256": "9186bf86124d1787cfd492fde236c06e48b678355ffead1834a9c6533796abdd"
+  },
+  "alchemist": {
+    "source": "rowanbell-willowisp",
+    "sha256": "be27f3a0ecbe67aed909b8c99a4db48c6d8b86bc52d372ebe8c35b9b435dfc82"
+  },
+  "sentinel": {
+    "source": "draven-cobaltmaw",
+    "sha256": "96415199a22b4af61eb21040691daf1d366d074c237b300ab973d2c83204a4c3"
+  },
+  "bard": {
+    "source": "anime-magical-musician-lyra",
+    "sha256": "c2152108b3d9f65757611e0195430afebe0da1ac6de5834240949c7faea2b320"
+  },
+  "monk": {
+    "source": "magneto-monk-dawa",
+    "sha256": "e98e988c8c2839cf28896c668de3cb491444be4af4140c5eba18b51c9a6de2fc"
+  },
+  "druid": {
+    "source": "oisin-connolly",
+    "sha256": "bbcd8bed7aacf463f167b5ee971629c3eb5ea1ad1d56acd0a0697ec1e854609c"
+  },
+  "chronist": {
+    "source": "shadow-clocksmith-villain-klaus",
+    "sha256": "f13a0722d80b0d2aaefe432f5c7bd15367ae989f1934ed946addc5d364e27499"
+  },
+  "gunslinger": {
+    "source": "vespera-boone",
+    "sha256": "ad3e1d21fe6437678d0dbfdf0a63f7dcce9cb8e0d2cd03f2c57b90b6d2d9ab71"
+  },
+  "oracle": {
+    "source": "sushmita-banerjee",
+    "sha256": "5d11229477019a3708bdef9ae186f5590eb2d458af7436f25fb326913aeee26e"
+  },
+  "necro": {
+    "source": "behzad-rostami",
+    "sha256": "80db6eb4ed9c483c80b1ec2f93ebae82caf873038b7c8fb85616acfe36fa7278"
+  },
+  "stormranger": {
+    "source": "valen-sunspire",
+    "sha256": "20dd6e33c7dd1c76422daae2a9b99321e64ac0ede68b5b81c838c1246088ef83"
+  },
+  "chrono": {
+    "source": "sorel-vesper-of-cistern",
+    "sha256": "6684348faaa558873a17c844681371444430fb1652a8d2d711611d9364cc1abe"
+  },
+  "paladin": {
+    "source": "istra-bastion-of-caldera",
+    "sha256": "25f8eadb026da0b34c201e96b67ef715e662e03ffe82f0a2dc6fd843afa6050f"
+  }
+}

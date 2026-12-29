@@ -10,18 +10,18 @@ const html=readFileSync(join(__dirname,'../outputs/Frostfall-HD.html'),'utf8');
 const embedded=html.match(/^const paladinPack=(.+);$/m);
 assert.ok(embedded,'Build Frostfall-HD.html with the paladin pack before testing');
 const pack=JSON.parse(embedded[1]);
-const {readPaladinRig,readPaladinMesh}=vm.runInNewContext(
-  readFileSync(join(__dirname,'paladin.js'),'utf8')+'\n({readPaladinRig,readPaladinMesh})',
+const {readHeroRig,readHeroMesh}=vm.runInNewContext(
+  readFileSync(join(__dirname,'hero-model.js'),'utf8')+'\n({readHeroRig,readHeroMesh})',
   {atob,Blob,DecompressionStream,Response}
 );
 const identity=[1,0,0,0,1,0,0,0,1,0,0,0];
 
 test('both paladin meshes fit their triangle budgets and skin upright from ground level',async()=>{
-  const rig=await readPaladinRig(pack);
+  const rig=await readHeroRig(pack);
   rig.sample('idle',0);
   rig.pose(identity);
   for(const [level,target] of [['low',9600],['high',22000]]){
-    const {vertices,indices}=await readPaladinMesh(pack[level]);
+    const {vertices,indices}=await readHeroMesh(pack[level]);
     assert.ok(Math.abs(indices.length/3-target)<=target*.05,level);
     assert.ok(indices.every(i=>i<vertices.length/40),level);
     const floats=new Float32Array(vertices.buffer,vertices.byteOffset,vertices.length/4);
@@ -46,7 +46,7 @@ test('both paladin meshes fit their triangle budgets and skin upright from groun
 });
 
 test('combat clips leave horizontal movement to the game and strike along the facing direction',async()=>{
-  const {sample,pose,skin,bones,index}=await readPaladinRig(pack);
+  const {sample,pose,skin,bones,index}=await readHeroRig(pack);
   assert.equal(skin.length,52*16);
   for(const clip of ['idle','run','attack','slash','block','power','hurt']){
     for(const phase of [0,.45,1]){
@@ -66,7 +66,7 @@ test('combat clips leave horizontal movement to the game and strike along the fa
 });
 
 test('running interpolates between keyframes and crossfades from idle without snapping',async()=>{
-  const {sample,pose,bones,index,clips}=await readPaladinRig(pack);
+  const {sample,pose,bones,index,clips}=await readHeroRig(pack);
   function hips(clip,phase,weight=1){
     sample(clip,phase,weight);
     pose(identity);
@@ -85,18 +85,18 @@ test('running interpolates between keyframes and crossfades from idle without sn
 });
 
 test('paladin attaches equipment, follows combat cues, and clears the skin when switching heroes',async()=>{
-  const source=['geometry','actors','paladin'].map(name=>readFileSync(join(__dirname,name+'.js'),'utf8')).join('\n');
+  const source=['geometry','actors','hero-model'].map(name=>readFileSync(join(__dirname,name+'.js'),'utf8')).join('\n');
   let uploaded=null,decoded=0;
-  const {b,actors,createPaladin}=vm.runInNewContext(source+'\n({b:new Geometry(),actors:createActors(),createPaladin})',{
-    atob,Blob,DecompressionStream,Response,paladinPack:pack,matchMedia:()=>({matches:true}),
+  const {b,actors,createHeroModel}=vm.runInNewContext(source+'\n({b:new Geometry(),actors:createActors(),createHeroModel})',{
+    atob,Blob,DecompressionStream,Response,AbortController,paladinPack:pack,matchMedia:()=>({matches:true}),
     Image:class {async decode(){decoded++}}
   });
-  const model=createPaladin({setPaladin:pose=>{uploaded=pose;return !!pose}},actors);
+  const model=createHeroModel({setHero:pose=>{uploaded=pose;return !!pose}},actors);
   const world=b.m;
   function draw(pose={}){
     b.length=0;
     model.begin();
-    return model.draw(b,{time:1,dt:1/60,speed:0,walk:0,...pose},false,1);
+    return model.draw(b,{time:1,dt:1/60,speed:0,walk:0,...pose},false,1,'paladin');
   }
   async function ready(lod){
     for(let i=0;i<200;i++){
@@ -138,7 +138,7 @@ test('paladin attaches equipment, follows combat cues, and clears the skin when 
   model.begin();
   assert.equal(uploaded,null);
   assert.equal(model.stats().triangles,0);
-  const software=createPaladin({},actors);
-  assert.equal(software.draw(b,{},false,1),null);
+  const software=createHeroModel({},actors);
+  assert.equal(software.draw(b,{},false,1,'paladin'),null);
   assert.equal(software.stats().state,'fallback');
 });

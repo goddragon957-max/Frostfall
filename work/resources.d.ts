@@ -4,6 +4,7 @@ declare const paladinPack: {
   low: string, high: string, texture: string,
   clips: Record<string, { id: string, seconds: number, frames: number, data: string }>
 };
+declare const heroPacks: Record<string, typeof paladinPack | string>;
 declare var webkitAudioContext: typeof AudioContext | undefined;
 interface Navigator { readonly standalone?: boolean }
 interface Window {
@@ -19,6 +20,7 @@ interface Window {
     openGear: () => void;
     openCodex: () => void;
     openSettings: () => void;
+    setHeroQuality: (quality: 'auto' | 'high' | 'lite') => void;
     setPaladinQuality: (quality: 'auto' | 'high' | 'lite') => void;
     triggerUlt: () => void;
     returnToLobby: () => void;

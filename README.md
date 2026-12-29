@@ -1,4 +1,4 @@
-# 서리의 잔향 4.0 · 빛의 성기사 (Frostfall HD)
+# 서리의 잔향 4.1 · 영웅의 서약 (Frostfall HD)
 
 > 라이브 PWA: https://frostfall-survivors.vercel.app
 
@@ -9,31 +9,65 @@
 
 서바이버즈 승리 시 보상이 바로 저장됩니다. 무한 모드는 같은 판으로 이어지며, 전투가 끝나거나 로비로 돌아오면 승리 이후 추가로 획득한 보상만 반영됩니다.
 
-## 4.0 성기사
+## 4.1 영웅의 서약
 
-로비에서 **성기사 HD**를 선택하면 새 갑옷과 검·방패를 볼 수 있습니다. 대기, 달리기, 기본 공격, 강타, 방어, 힘 모으기, 피격 동작을 52개 관절로 재생합니다. 검과 방패는 손목을 따라 움직이고 검 끝의 빛과 궤적은 기존 전투 판정에 맞춰집니다. 다른 영웅의 모델과 전투 수치는 그대로입니다.
+성기사에 이어 나머지 22명도 각자 다른 OpenGame 모델을 사용합니다. 52개 관절로 대기, 이동, 기본 공격, 두 스킬, 회피, 피격과 궁극기를 표현합니다. 손목에 연결한 무기는 기존 게임의 장비를 재사용합니다. 이동 거리와 공격 판정은 기존 전투 규칙을 따릅니다.
 
-**설정 → 성기사 모델**에서 화질을 선택할 수 있습니다. 선택값은 진행 기록과 별도로 이 브라우저에 저장됩니다.
+**설정 → 영웅 모델**에서 화질을 바꿀 수 있습니다. 4.0의 성기사 설정은 첫 실행 시 전체 영웅 설정으로 이어집니다. 진행 기록과 숨은 영웅 해금 조건은 그대로입니다.
 
-| 설정 | 표시 방식 |
+| 설정 | 로비와 전투에서 보이는 모델 |
 | --- | --- |
-| 자동 (기본) | 모바일과 전투에서 삼각형 9,615개, 화면이 넓고 렌더링 여유가 있는 PC 로비에서 22,039개 |
-| 고화질 | 로비와 전투 모두 22,039개 |
-| 경량 | 기존 성기사 모델을 사용하며 새 모델을 불러오지 않음 |
+| 자동 (기본) | 모바일과 전투에서는 경량화한 새 모델, 여유가 있는 넓은 PC 로비에서는 고화질 모델 |
+| 고화질 | 로비와 전투 모두 고화질 모델 |
+| 경량 | 기존 영웅 모델과 동작을 사용하고 새 모델 다운로드를 생략 |
 
-WebGL2나 압축 해제가 지원되지 않거나 새 모델을 불러오지 못하면 기존 성기사가 표시됩니다. 단일 HTML에 모델 데이터가 포함되어 있으므로 경량 설정에서도 다운로드 크기는 같습니다.
+새 영웅 22명의 본체는 모바일용 삼각형 7,063~7,213개, 고화질 16,018~16,084개입니다. 성기사는 각각 9,615개와 22,039개입니다.
 
-### 모바일 환경 확인
+- **웹 및 설치형 PWA**는 선택한 영웅의 데이터만 요청합니다. 불러온 영웅은 브라우저 캐시가 유지되는 동안 오프라인에서도 사용할 수 있습니다. 처음 고르는 영웅이 오프라인이거나 기기가 WebGL2 또는 압축 해제를 지원하지 않으면 기존 모델이 표시됩니다.
+- **단일 HTML**은 23명의 데이터를 전부 내장합니다. 첫 실행부터 인터넷 없이 새 모델을 사용할 수 있습니다.
 
-Android 36.1 에뮬레이터의 WebView 134에서 844×390 화면, DPR 2, 1477×683 렌더 버퍼로 측정했습니다. 대성당 서바이버즈에서 적 36마리를 유지하고 4.3초 예열 후 설정별로 12.5초씩 두 번 측정했습니다. 두 번째에는 실행 순서를 뒤집었습니다.
+### 영웅별 모델과 대표 동작
 
-| 설정 | 1차 FPS | 2차 FPS | 합산 FPS | 프레임 시간 95백분위 |
-| --- | ---: | ---: | ---: | ---: |
-| 자동 | 56.62 | 58.75 | 57.69 | 21.7 ms |
-| 고화질 | 59.73 | 58.63 | 59.18 | 20.4 ms |
-| 경량 | 50.36 | 38.08 | 44.22 | 45.8 ms |
+| 영웅 | OpenGame 원본 | 게임 내 표현 |
+| --- | --- | --- |
+| 서리술사 | [Eryndor Frostbough](https://opengame.io/gcd/eryndor-frostbough) | 서리 지팡이로 전방 시전, 두 손으로 지면 강타 |
+| 성기사 | [Istra Bastion of Caldera](https://opengame.io/gcd/istra-bastion-of-caldera) | 검과 방패로 베기, 방어와 힘 모으기 |
+| 그림자 암살자 | [Omid Bahrami](https://opengame.io/gcd/omid-bahrami) | 쌍단검 찌르기와 양방향 베기 |
+| 화염 대마도사 | [Anahit Vardanyan](https://opengame.io/gcd/anahit-vardanyan) | 화염구와 양손 폭발, 소환 |
+| 바람궁수 | [Galen Fernstride](https://opengame.io/gcd/galen-fernstride) | 장궁 당기기, 사격과 슬라이딩 |
+| 뇌전술사 | [Nyxara Kael, Maelstrom](https://opengame.io/gcd/storm-empress-villain-nyx) | 전방을 쓸어내는 시전, 양손 광선 |
+| 영혼수확자 | [Caelum Hourglass-Bone](https://opengame.io/gcd/armored-lich-chronos) | 대낫 베기와 회전 공격 |
+| 광전사 | [Borak Stonehoof](https://opengame.io/gcd/borak-stonehoof) | 대형 도끼 휘두르기와 포효 |
+| 파도술사 | [Thalassa Silvershore](https://opengame.io/gcd/thalassa-silvershore) | 삼지창 찌르기와 지면 강타 |
+| 대지술사 | [Orlaith Skarn](https://opengame.io/gcd/orlaith-skarn) | 망치 휘두르기와 도약 공격 |
+| 연금술사 | [Rowanbell Willowisp](https://opengame.io/gcd/rowanbell-willowisp) | 투척과 치유, 화염구 |
+| 철벽수호자 | [Draven Cobaltmaw](https://opengame.io/gcd/draven-cobaltmaw) | 방패 방어와 발차기 |
+| 별빛악사 | [Melodia Treble](https://opengame.io/gcd/anime-magical-musician-lyra) | 하프와 함께 치유 및 광역 시전 |
+| 권법가 | [Dawa Tsering, Gyre](https://opengame.io/gcd/magneto-monk-dawa) | 복싱 자세에서 연속 주먹과 돌려차기 |
+| 가시지기 | [Oisin Connolly](https://opengame.io/gcd/oisin-connolly) | 나무 지팡이로 뿌리 소환과 치유 |
+| 시간술사 | [Klaus Weber, Deadstop](https://opengame.io/gcd/shadow-clocksmith-villain-klaus) | 시간 장치와 전방 시전, 양손 광선 |
+| 마탄사 | [Vespera Boone](https://opengame.io/gcd/vespera-boone) | 쌍권총 발도와 회전 조준 |
+| 황혼의 예언자 | [Sushmita Banerjee](https://opengame.io/gcd/sushmita-banerjee) | 달 지팡이로 치유와 상향 시전 |
+| 사령술사 | [Behzad Rostami](https://opengame.io/gcd/behzad-rostami) | 해골 지팡이와 소환, 지면 강타 |
+| 천둥 궁수 | [Valen Sunspire](https://opengame.io/gcd/valen-sunspire) | 장궁 사격과 뇌전 광선 |
+| 망령 군주 | [Lady Vespera Ossuary](https://opengame.io/gcd/armored-lich-vespera) | 도끼 베기와 회전 공격 |
+| 천상의 발키리 | [Aelindra Solcrest](https://opengame.io/gcd/aelindra-solcrest) | 날개를 펼치고 창 찌르기와 상향 시전 |
+| 시간의 대현자 | [Sorel Vesper of Cistern](https://opengame.io/gcd/sorel-vesper-of-cistern) | 시간 장치와 양손 광선, 지면 강타 |
 
-에뮬레이터는 PC의 RTX 5060 가속을 사용합니다. 호스트 부하에 따른 편차가 크므로 실제 휴대폰의 성능이나 설정별 우열을 예측하기 어렵습니다. 6회 실행과 수면 반사 버퍼 크기 변경 24회에서 WebGL 오류가 발생하지 않았습니다.
+### Android 에뮬레이터 측정
+
+Android 16 WebView 134에서 화면 844×390, DPR 2, 렌더 버퍼 1477×683을 사용했습니다. 대성당 서바이버즈에서 적 36마리를 유지하고 자동 모드로 23명을 순차 측정했습니다. 영웅마다 1.2초 예열 후 약 3.2초 동안 기록한 4,220프레임을 합산했습니다.
+
+| 측정값 | 결과 |
+| --- | ---: |
+| 전투 합산 | 57.19 FPS |
+| 영웅별 평균 범위 | 49.38~60.03 FPS |
+| 프레임 시간 95백분위 | 23.9 ms |
+| WebGL 오류 | 0건 |
+
+추가 측정까지 포함한 자동 모드 31회 합산은 54.96 FPS였습니다. 암살자는 자동 모드 재측정에서 36.77 FPS, 서리술사는 고화질 측정에서 36.84 FPS와 45.25 FPS를 기록했습니다. 세 화질을 포함한 40회 측정에서 7,219프레임 동안 그래픽 오류가 없었습니다.
+
+PC의 RTX 5060 가속을 사용하는 에뮬레이터에서 짧게 측정했으므로 호스트 부하에 따라 편차가 있습니다. 실제 휴대폰의 발열, 장시간 플레이와 후반 대규모 전투 성능은 추가 검증이 필요합니다.
 
 ## 전장 및 고유 보스 (5개 바이옴)
 
@@ -125,20 +159,24 @@ node --test work/*.test.cjs
 - 빌드하면 설치형 웹 앱용 `site/dist`도 생성됩니다. 같은 신뢰할 수 있는 Wi-Fi에서 테스트할 때는 `node work/serve.cjs`로 서버를 열고 터미널에 표시된 주소를 휴대폰에서 여세요. 테스트가 끝나면 Ctrl+C로 종료하세요.
 - 브라우저 데이터를 지우거나 다른 주소로 접속하면 기존 기록이 보이지 않을 수 있습니다.
 
-### 성기사 모델 출처 및 재빌드
+### 영웅 모델 출처 및 재빌드
 
-모델과 동작은 OpenGame Game Character Database의 [Istra Bastion of Caldera](https://opengame.io/gcd/istra-bastion-of-caldera)를 사용했습니다. [OpenGame 이용 조건](https://github.com/opengamehq/game-character-database/blob/main/LICENSE.md)에 따라 완성된 게임 안에 포함해 배포합니다. 원본이나 가공한 캐릭터 파일을 별도로 재배포하지 마세요.
+원본은 위 표의 [OpenGame Game Character Database](https://opengame.io/gcd)에서 받을 수 있습니다. [OpenGame 이용 조건](https://github.com/opengamehq/game-character-database/blob/main/LICENSE.md)에 따라 완성된 게임의 일부로 배포합니다. 원본이나 가공한 모델·애니메이션 파일을 별도 자료로 재배포하지 마세요.
 
-일반 빌드는 저장소에 있는 `outputs/Frostfall-HD.html`의 내장 데이터를 재사용합니다. 원본 모델을 다시 가공할 때만 OpenGame에서 애니메이션 포함 GLB를 직접 받아 `.omx/paladin/source.glb`로 저장하고 Blender 4.5와 FFmpeg를 사용할 수 있는 환경에서 다음 순서로 실행합니다. 원본 버전은 `work/pack-paladin.cjs`의 SHA-256으로 확인합니다.
+일반 빌드는 저장소에 있는 `outputs/Frostfall-HD.html`의 내장 데이터를 재사용합니다. 이 파일을 유지한 채 `node work/build.cjs`를 실행하면 됩니다. 배포 시에는 생성된 `site/dist` 전체가 필요합니다.
+
+모델을 다시 가공할 때만 애니메이션 포함 GLB를 직접 받아 `.omx/roster/<영웅 ID>/source.glb`에 저장합니다. 성기사는 이전 버전과 같은 `.omx/paladin/source.glb`를 사용합니다. 원본 식별자와 SHA-256은 `work/hero-sources.json`, 동작 연결은 `work/hero-clips.cjs`에서 확인합니다.
+
+다음은 Blender 4.5와 FFmpeg가 있는 환경에서 서리술사와 바람궁수를 다시 가공하는 예입니다.
 
 ```sh
-blender -b -t 4 --factory-startup --python-exit-code 1 --python work/prepare-paladin.py
-node work/pack-paladin.cjs
+blender -b -t 2 --factory-startup --python-exit-code 1 --python work/prepare-paladin.py -- frost ranger
+node work/pack-heroes.cjs frost ranger
 node work/build.cjs
-node --test work/paladin.test.cjs
+node --test work/*.test.cjs
 ```
 
-로컬에 `.omx/paladin/pack.json`이 있으면 빌드가 해당 데이터를 우선 사용합니다. 원본과 가공 중간 파일은 Git에 포함하지 않습니다.
+영웅별 작업 폴더에 `pack.json`이 있으면 해당 파일이 내장 데이터보다 우선합니다. 원본과 중간 산출물은 Git에 포함하지 않습니다.
 
 ## 주요 파일
 
@@ -146,8 +184,9 @@ node --test work/paladin.test.cjs
 | --- | --- |
 | `work/combat.js` | 두 모드가 함께 쓰는 영웅 능력, 스킬 판정, 전장 경계, 봉인, 회복 샘과 분출구, 저장 기록 |
 | `work/actors.js` · `work/sigils.js` | 영웅과 무기 모델, 로비의 영웅 문장 |
-| `work/paladin.js` · `work/paladin.test.cjs` | 성기사 화질 전환, 골격 애니메이션, 무기 부착 및 회귀 테스트 |
-| `work/prepare-paladin.py` · `work/pack-paladin.cjs` | 성기사 모델 경량화, 동작 샘플링, 게임용 데이터 압축 |
+| `work/hero-model.js` · `work/hero-gear.js` | 선택한 영웅 로딩, 골격 애니메이션, 무기 부착과 화질 전환 |
+| `work/prepare-paladin.py` · `work/pack-heroes.cjs` | 모델 경량화, 동작 샘플링과 게임용 데이터 압축 |
+| `work/hero-roster.test.cjs` · `work/paladin.test.cjs` | 내장 모델과 동작, 장비 위치, 캐시와 기존 모델 전환 검사 |
 | `work/abbey.js` · `work/render.js` | 5개 전장 3D 배경, 날씨·파티클, 보스·소환수·시간정지 연출 |
 | `work/audio.js` | 프로시저럴 다크판타지 Web Audio BGM & 효과음 신시사이저 |
 | `work/geometry.js` · `work/gpu.js` · `work/software.js` | 3D 도형과 카메라, WebGL2 바이옴 셰이더 및 CPU 폴백 렌더러 |

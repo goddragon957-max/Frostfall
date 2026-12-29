@@ -34,7 +34,8 @@ function lanAddresses() {
 const server = http.createServer((req, res) => {
   const urlPath = (req.url || '/').split('?')[0];
   let rel = urlPath === '/' || urlPath === '/Frostfall-HD.html' ? 'index.html' : urlPath.replace(/^\/+/, '');
-  if (!['index.html','sw.js','icon-192.png','icon-512.png','manifest.webmanifest'].includes(rel)) {
+  const heroAsset=/^heroes\/[a-z]+-[a-f0-9]{12}\.bin$/.test(rel);
+  if (!heroAsset&&!['index.html','sw.js','icon-192.png','icon-512.png','manifest.webmanifest'].includes(rel)) {
     res.writeHead(404); res.end('Not found'); return;
   }
   let file = path.join(siteDir, rel);

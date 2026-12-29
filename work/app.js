@@ -23,8 +23,8 @@ async function start() {
 
   let meta=createGame.createMeta?createGame.createMeta():{gold:0,shards:0,totalGoldEarned:0,ranks:{},unlocked:['frost','paladin','assassin','pyro'],selectedClass:'frost',selectedRealm:'abbey',autoAttack:false,bgmVol:.45,sfxVol:.85,bestSurvival:0,bestClassic:0,totalKills:0,bossKills:0,evolutions:0,runs:0,maxCombo:0,ultUses:0,gearFound:0,maxGearPlus:0,gear:[],equipped:{weapon:null,armor:null,ring:null,relic:null},codex:{monsters:[],bosses:[],weapons:[],evolutions:[],stagesCleared:[]},achievements:{claimed:[]}};
   let muted=false,best=0,vibrateOn=true,inLobby=hasLobby,wakeLock=null;
-  const paladinModes={auto:'자동',high:'고화질',lite:'경량'};
-  let paladinQuality='auto';
+  const heroModes={auto:'자동',high:'고화질',lite:'경량'};
+  let heroQuality='auto';
   let crestTaps=0,valkTaps=0,chronoTaps=0,codexTab='achievements';
   const isBossEnemy=e=>Boolean(e&&(e.type==='boss'||e.type==='lich'||e.type==='overlord'));
 
@@ -34,11 +34,21 @@ async function start() {
       best=Number(localStorage.getItem('frost.best'))||0;
       const vib=localStorage.getItem('frost.vibrate');
       if(vib!==null)vibrateOn=vib==='true';
-      const quality=localStorage.getItem('frost.paladinQuality');
-      if(quality&&Object.hasOwn(paladinModes,quality))paladinQuality=quality;
       const raw=localStorage.getItem('frost.meta.v1');
       if(raw&&createGame.createMeta)meta=createGame.createMeta(JSON.parse(raw));
       if(best&&(!meta.bestClassic||best<meta.bestClassic))meta.bestClassic=best;
+    }catch{}
+    // Migrate the 4.0 preference separately so a denied write never hides a save.
+    try{
+      const quality=localStorage.getItem('frost.heroQuality');
+      if(quality&&Object.hasOwn(heroModes,quality))heroQuality=quality;
+      else{
+        const legacy=localStorage.getItem('frost.paladinQuality');
+        if(legacy&&Object.hasOwn(heroModes,legacy)){
+          heroQuality=legacy;
+          localStorage.setItem('frost.heroQuality',legacy);
+        }
+      }
     }catch{}
   }
   function saveMeta(){
@@ -48,7 +58,7 @@ async function start() {
     }catch{}
   }
   loadStorage();
-  view.setPaladinQuality?.(paladinQuality);
+  view.setHeroQuality?.(heroQuality);
 
   function vibrate(pattern){
     try{if(vibrateOn&&typeof navigator!=='undefined'&&navigator.vibrate)navigator.vibrate(pattern)}catch{}
@@ -375,10 +385,6 @@ async function start() {
       btn.setAttribute('aria-label',isUnlocked?def.name:'잠긴 영웅 · '+def.unlockHint);
       btn.style.setProperty('--tone',isUnlocked?def.color:'var(--bronze)');
       btn.title=isUnlocked?def.role:def.unlockHint;
-      if(id==='paladin'){
-        btn.title+=' · 고화질 모델 지원';
-        btn.setAttribute('aria-description','설정에서 성기사 모델의 그래픽 품질을 선택할 수 있습니다.');
-      }
       if(isUnlocked){
         const short={assassin:'암살자',pyro:'화염술사',valkyrie:'발키리',oracle:'예언자',stormranger:'천둥궁수',chrono:'시간현자'};
         btn.innerHTML='<span class="clsGlyph">'+sigil(id)+'</span><strong>'+(short[id]||def.name)+'</strong>';
@@ -755,42 +761,46 @@ async function start() {
     };
   }
 
-  function updatePaladinStatus(){
-    const status=$('paladinStatus');
+  function updateHeroStatus(){
+    const state=heroQuality==='lite'?'lite':view.stats?.()?.heroModel?.state;
+    const badge=$('heroModelBadge');
+    const label=state==='ready'?'HD':state==='loading'?'불러오는 중':state==='fallback'?'기본 모델':state==='lite'?'경량':'';
+    if(badge&&badge.textContent!==label)badge.textContent=label;
+    if(dialogMode!=='settings')return;
+    const status=$('heroModelStatus');
     if(!status)return;
-    const state=view.stats?.()?.paladin?.state;
-    const text=paladinQuality==='lite'?'기존 성기사 모델로 그래픽 부하를 줄입니다.':
-      state==='fallback'?'고화질 모델을 사용할 수 없어 기존 모델로 표시합니다.':
-      state==='loading'?'성기사 모델을 불러오는 중입니다.':
-      paladinQuality==='high'?'세밀한 갑옷과 새로운 전투 동작을 사용합니다.':
-      '기기 성능에 맞춰 성기사 모델의 품질을 조절합니다.';
+    const text=heroQuality==='lite'?'모든 영웅을 기존 모델과 동작으로 표시합니다.':
+      state==='fallback'?'선택한 영웅의 HD 모델을 사용할 수 없어 기존 모델로 표시합니다.':
+      state==='loading'?'선택한 영웅의 HD 모델을 불러오는 중입니다.':
+      heroQuality==='high'?'로비와 전투에서 모든 영웅을 고화질로 표시합니다.':
+      '기기와 전투 상황에 맞춰 영웅 모델의 품질을 조절합니다.';
     if(status.textContent!==text)status.textContent=text;
   }
-  function setPaladinQuality(quality){
-    if(typeof quality!=='string'||!Object.hasOwn(paladinModes,quality))return;
-    paladinQuality=quality;
-    view.setPaladinQuality?.(quality);
-    try{localStorage.setItem('frost.paladinQuality',quality)}catch{}
+  function setHeroQuality(quality){
+    if(typeof quality!=='string'||!Object.hasOwn(heroModes,quality))return;
+    heroQuality=quality;
+    view.setHeroQuality?.(quality);
+    try{localStorage.setItem('frost.heroQuality',quality)}catch{}
     if(dialogMode==='settings'){
       const input=$('quality-'+quality);
       if(input instanceof HTMLInputElement)input.checked=true;
-      updatePaladinStatus();
     }
+    updateHeroStatus();
   }
   function renderSettingsModal(){
     const inner=$('inner');
-    inner.innerHTML='<div class="caption">FROSTFALL 4.0</div><h2 id="panelTitle">설정</h2><div class="rule"></div>'+
-      '<div class="volGroup"><div class="qualityRow" role="radiogroup" aria-labelledby="qualityTitle" aria-describedby="paladinStatus"><strong id="qualityTitle">성기사 모델</strong>'+
-      Object.entries(paladinModes).map(([id,label])=>'<label><input type="radio" id="quality-'+id+'" name="paladinQuality" value="'+id+'"'+(paladinQuality===id?' checked':'')+'><span>'+label+'</span></label>').join('')+
-      '</div><small id="paladinStatus" role="status"></small></div>'+
+    inner.innerHTML='<div class="caption">FROSTFALL 4.1</div><h2 id="panelTitle">설정</h2><div class="rule"></div>'+
+      '<div class="volGroup"><div class="qualityRow" role="radiogroup" aria-labelledby="qualityTitle" aria-describedby="heroModelStatus"><strong id="qualityTitle">영웅 모델</strong>'+
+      Object.entries(heroModes).map(([id,label])=>'<label><input type="radio" id="quality-'+id+'" name="heroQuality" value="'+id+'"'+(heroQuality===id?' checked':'')+'><span>'+label+'</span></label>').join('')+
+      '</div><small id="heroModelStatus" role="status"></small></div>'+
       volumeSlidersHtml()+
       '<div class="actions"><button id="setMute">'+(muted?'🔇 음소거 해제':'🔊 음소거')+'</button><button id="setVib">'+(vibrateOn?'📳 진동 켜짐':'📴 진동 꺼짐')+'</button><button id="setAuto">'+(meta.autoAttack?'공격: 자동':'공격: 양손 수동')+'</button><button id="setLand">↔ 가로 전체화면</button></div>'+
       '<div class="actions"><button id="setClose" class="primary">닫기</button></div>';
     bindVolumeSliders();
-    inner.querySelectorAll('input[name="paladinQuality"]').forEach(input=>{
-      if(input instanceof HTMLInputElement)input.onchange=()=>setPaladinQuality(input.value);
+    inner.querySelectorAll('input[name="heroQuality"]').forEach(input=>{
+      if(input instanceof HTMLInputElement)input.onchange=()=>setHeroQuality(input.value);
     });
-    updatePaladinStatus();
+    updateHeroStatus();
     $('setMute').onclick=()=>{toggleSound();renderSettingsModal()};
     $('setVib').onclick=()=>{toggleVibrate();renderSettingsModal()};
     $('setAuto').onclick=()=>{toggleAutoAttack();renderSettingsModal()};
@@ -1231,7 +1241,7 @@ async function start() {
     if(inLobby){
       if(noticeTime>0&&(noticeTime-=elapsed)<=0)$('notice').style.opacity='0';
       view.draw(g,elapsed,null,null,null);
-      if(panel.open&&dialogMode==='settings'&&now-tick>250){updatePaladinStatus();tick=now}
+      if(now-tick>250){updateHeroStatus();tick=now}
       return;
     }
     if(!panel.open){
@@ -1273,7 +1283,8 @@ async function start() {
       openGear:()=>show('gear'),
       openCodex:()=>show('codex'),
       openSettings:()=>show('settings'),
-      setPaladinQuality,
+      setHeroQuality,
+      setPaladinQuality:setHeroQuality,
       triggerUlt:()=>useUlt(),
       returnToLobby,
       saveMeta,

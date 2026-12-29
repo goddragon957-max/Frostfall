@@ -688,7 +688,7 @@ function createActors() {
       return;
     }
     if(cls==='stormranger'){
-      const pull=17*p.wind-9*p.swing;
+      const pull=p.draw??(17*p.wind-9*p.swing);
       for(const s of sides){
         const a=[0,s*10,0],k=[0,s*36,5],tip=[0,s*58,-15+2.5*p.swing];
         b.rod([0,0,0],a,2.4,2.8,plate,1);
@@ -697,13 +697,14 @@ function createActors() {
         vane(b,a,[0,s*26,6],[0,s*46,12],[0,4,-5],[2.4,0,1.2],gemA,edge,2);
         b.gem(0,s*40,4,3.4,8,2.6,gemA,2);
       }
-      b.rod([0,0,-14-pull],[0,0,40-pull],1.2,.9,gemA,2);
-      b.gem(0,0,42-pull,3.4,4.2,12,edge,2);
-      out.tip=b.point(0,0,49-pull);
+      const head=(p.draw==null?42:70)-pull;
+      b.rod([0,0,-14-pull],[0,0,head-2],1.2,.9,gemA,2);
+      b.gem(0,0,head,3.4,4.2,12,edge,2);
+      out.tip=b.point(0,0,head+7);
       return;
     }
     if(cls==='ranger'){
-      const pull=15*p.wind-8*p.swing;
+      const pull=p.draw??(15*p.wind-8*p.swing);
       for(const s of sides){
         const a=[0,s*8,0],k=[0,s*31,3],tip=[0,s*49,-12+2*p.swing];
         b.rod([0,0,0],a,2,2.3,leather);
@@ -712,9 +713,10 @@ function createActors() {
         vane(b,a,[0,s*22,4],[0,s*39,9],[0,3,-4],[2,0,1],edge,cloth);
         b.gem(0,s*34,2,2.6,6,2,gemA);
       }
-      b.rod([0,0,-12-pull],[0,0,33-pull],.9,.7,edge,1);
-      b.gem(0,0,34-pull,2.2,3,9,gemA);
-      out.tip=b.point(0,0,41-pull);
+      const head=(p.draw==null?34:67)-pull;
+      b.rod([0,0,-12-pull],[0,0,head-1],.9,.7,edge,1);
+      b.gem(0,0,head,2.2,3,9,gemA);
+      out.tip=b.point(0,0,head+7);
       return;
     }
     if(cls==='bard'){
@@ -1268,6 +1270,21 @@ function createActors() {
 
   function absCos(k,n){return Math.abs(cos(k*PI*4/n))}
 
+  // Both the procedural and skinned heroes equip the same class relics.
+  function weapon(b,id,p,out,main=true){
+    const look=heroLooks[id]||heroLook;
+    if(!main){
+      if(look.regalia)offhand(b,look,p);
+      else if(id==='assassin')dagger(b,out,false);
+    }else if(look.regalia)relic(b,look,p,out);
+    else if(id==='paladin')greatsword(b,out);
+    else if(id==='assassin')dagger(b,out,true);
+    else if(id==='pyro')pyroStaff(b,out,p.time);
+    else if(id==='wraith')axe(b,out,look);
+    else if(id==='valkyrie')spear(b,out);
+    else staff(b,out);
+  }
+
   function arms(b,look,p,out) {
     const {hero,mage,boss,guard,plate,cloth,shadow,edge}=look;
     const {swing,wind,step,dash,skill,time,phase,death}=p;
@@ -1340,28 +1357,17 @@ function createActors() {
       pauldron(b,look,s,p);
       b.pop();
       if(!main){
-        if(hero&&look.regalia){
-          b.push(hand[0],hand[1],hand[2],pitch,0,roll);
-          offhand(b,look,p);
-          b.pop();
-        }else if(hero&&look.cls==='assassin'){
-          b.push(hand[0],hand[1],hand[2],pitch+.2,0,-roll);
-          dagger(b,out,false);
+        if(hero&&(look.regalia||look.cls==='assassin')){
+          const dual=look.cls==='assassin';
+          b.push(hand[0],hand[1],hand[2],dual?pitch+.2:pitch,0,dual?-roll:roll);
+          weapon(b,look.cls,p,out,false);
           b.pop();
         }
         continue;
       }
       out.hand=b.point(hand[0],hand[1],hand[2]);
       b.push(hand[0],hand[1],hand[2],pitch,0,roll);
-      if(hero){
-        if(look.regalia)relic(b,look,p,out);
-        else if(look.cls==='paladin')greatsword(b,out);
-        else if(look.cls==='assassin')dagger(b,out,true);
-        else if(look.cls==='pyro')pyroStaff(b,out,time);
-        else if(look.cls==='wraith')axe(b,out,look);
-        else if(look.cls==='valkyrie')spear(b,out);
-        else staff(b,out);
-      }
+      if(hero)weapon(b,look.cls,p,out);
       if(guard)sword(b,out);
       if(boss){
         if(look.lich){
@@ -1628,5 +1634,5 @@ function createActors() {
     b.pop();
     return out;
   }
-  return {draw,greatsword};
+  return {draw,greatsword,weapon,seraphWings};
 }

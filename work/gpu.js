@@ -144,12 +144,13 @@ function createRenderer(canvas,art){
     void main(){
       vec3 v=normalize(eye-pos);
       vec3 N=normalize(dot(v,n)<0.?-n:n);
-      #ifdef PALADIN
+      #ifdef HERO_SKIN
       int mat=0;
       vec3 base=texture(armor,surface.xy,-.3).rgb;
-      float brass=smoothstep(.045,.2,base.r-base.b);
-      float metal=max(brass,smoothstep(.14,.47,base.g));
-      base*=mix(vec3(1.10,1.21,1.34),vec3(1.44,1.27,.94),brass);
+      float brass=smoothstep(.07,.26,base.r-base.b)*smoothstep(.08,.27,base.g);
+      float cloth=smoothstep(.38,.83,max(base.r,max(base.g,base.b)));
+      float metal=max(brass,smoothstep(.14,.47,base.g))*(1.-.65*cloth);
+      base*=mix(vec3(1.10,1.21,1.34),vec3(1.44,1.27,.94),brass)*(1.-.19*cloth);
       base=mix(base,hitTint.rgb,hitTint.a);
       #else
       int mat=int(surface.w+.5);
@@ -182,9 +183,9 @@ function createRenderer(canvas,art){
         if(surface.z>.5)base=mix(base,surface.z<1.5?vec3(1.6,1.8,2.):surface.z<2.5?vec3(.19,.76,1.):vec3(1.,.19,.13),.58);
       }
       float gloss=.048,gain=1.,pool=0.,contact=1.;
-      #ifdef PALADIN
+      #ifdef HERO_SKIN
       gloss=mix(.1,.68,metal);
-      gain=1.27;
+      gain=mix(1.27,1.01,cloth);
       #endif
       float radius=length(pos.xz-vec2(1050.,945.946));
       vec3 lake=vec3(0.);
@@ -271,7 +272,7 @@ function createRenderer(canvas,art){
       if(!props){
         illumination+=.17;
         reflected+=vec3(.19,.32,.43)*rim;
-        #ifdef PALADIN
+        #ifdef HERO_SKIN
         // A cool sky reflection breaks up the dark steel against the stone floor.
         float horizon=reflect(-v,N).y;
         float skyBand=smoothstep(-.05,.24,horizon)*(1.-smoothstep(.33,.82,horizon));
@@ -331,7 +332,7 @@ function createRenderer(canvas,art){
   }
   function program(frag,skinned=false){
     const p=gl.createProgram();
-    const header='#version 300 es\n'+(skinned?'#define PALADIN\nuniform highp sampler2D armor;\nuniform highp vec4 hitTint;\n':'');
+    const header='#version 300 es\n'+(skinned?'#define HERO_SKIN\nuniform highp sampler2D armor;\nuniform highp vec4 hitTint;\n':'');
     gl.attachShader(p,compile(gl.VERTEX_SHADER,skinned?skinVS:vs));gl.attachShader(p,compile(gl.FRAGMENT_SHADER,header+frag));gl.linkProgram(p);
     if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));
     const loc=name=>gl.getUniformLocation(p,name);
@@ -349,7 +350,7 @@ function createRenderer(canvas,art){
       float lit=.39+.47*max(0.,dot(normalize(n),vec3(-.49,.81,-.32)));
       int material=int(surface.a+.5);
       float energy=material==2?1.8:material==7?1.12:lit;
-      #ifdef PALADIN
+      #ifdef HERO_SKIN
       vec3 tint=mix(texture(armor,surface.xy).rgb,hitTint.rgb,hitTint.a);
       #else
       vec3 tint=surface.rgb;
@@ -391,7 +392,7 @@ function createRenderer(canvas,art){
   }
   const env=batch(),live=batch();let saved=null;
   const bodyMeshes=new WeakMap(),noTint=new Float32Array(4);
-  let body=null,paladin=null,skinFailed=false;
+  let body=null,heroSkin=null,skinFailed=false;
   function prepareSkin(){
     const color=program(fragment,true),mirror=program(reflectionFragment,true),depth=program(depthFragment,true);
     for(const shader of [color,mirror,depth]){
@@ -409,11 +410,11 @@ function createRenderer(canvas,art){
   function bindSkinMesh(mesh){
     const cached=bodyMeshes.get(mesh);
     if(cached)return cached;
-    const vao=gl.createVertexArray();
+    const vao=gl.createVertexArray(),vertices=gl.createBuffer(),indices=gl.createBuffer();
     gl.bindVertexArray(vao);
-    gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
+    gl.bindBuffer(gl.ARRAY_BUFFER,vertices);
     gl.bufferData(gl.ARRAY_BUFFER,mesh.vertices,gl.STATIC_DRAW);
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,indices);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,mesh.indices,gl.STATIC_DRAW);
     for(let i=0;i<5;i++)gl.enableVertexAttribArray(i);
     gl.vertexAttribPointer(0,3,gl.FLOAT,false,40,0);
@@ -421,37 +422,46 @@ function createRenderer(canvas,art){
     gl.vertexAttribPointer(2,2,gl.FLOAT,false,40,24);
     gl.vertexAttribIPointer(3,4,gl.UNSIGNED_BYTE,40,32);
     gl.vertexAttribPointer(4,4,gl.UNSIGNED_BYTE,true,40,36);
-    const batch={vao,count:mesh.indices.length,tint:noTint};
+    const batch={vao,vertices,indices,count:mesh.indices.length,tint:noTint};
     bodyMeshes.set(mesh,batch);
     return batch;
   }
-  function setPaladin(pose){
+  function releaseHeroMesh(mesh){
+    const batch=bodyMeshes.get(mesh);
+    if(!batch)return;
+    if(body===batch)body=null;
+    gl.deleteVertexArray(batch.vao);
+    gl.deleteBuffer(batch.vertices);
+    gl.deleteBuffer(batch.indices);
+    bodyMeshes.delete(mesh);
+  }
+  function setHero(pose){
     body=null;
     if(!pose||skinFailed||!pose.texture||!pose.mesh?.indices?.length||!pose.mesh.vertices?.byteLength||
       pose.mesh.vertices.byteLength%40||pose.skin?.length!==52*16)return false;
     try{
-      if(!paladin)paladin=prepareSkin();
-      if(paladin.source!==pose.texture){
+      if(!heroSkin)heroSkin=prepareSkin();
+      if(heroSkin.source!==pose.texture){
         gl.activeTexture(gl.TEXTURE7);
         try{
-          gl.bindTexture(gl.TEXTURE_2D,paladin.albedo);
+          gl.bindTexture(gl.TEXTURE_2D,heroSkin.albedo);
           gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,pose.texture);
           gl.generateMipmap(gl.TEXTURE_2D);
           gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
-          paladin.source=pose.texture;
+          heroSkin.source=pose.texture;
         }finally{
           // Reflection target reallocation operates on unit four.
           gl.activeTexture(gl.TEXTURE4);
         }
       }
-      gl.bindBuffer(gl.UNIFORM_BUFFER,paladin.palette);
+      gl.bindBuffer(gl.UNIFORM_BUFFER,heroSkin.palette);
       gl.bufferSubData(gl.UNIFORM_BUFFER,0,pose.skin);
       body=bindSkinMesh(pose.mesh);
       body.tint=pose.tint||noTint;
       return true;
     }catch(error){
       skinFailed=true;
-      console.warn('Paladin skin unavailable, using the standard rig.',error);
+      console.warn('Hero skin unavailable, using the standard rig.',error);
       return false;
     }
   }
@@ -497,7 +507,7 @@ function createRenderer(canvas,art){
     gl.useProgram(bounce.p);gl.uniformMatrix4fv(bounce.cam,false,reflectedCamera);
     gl.bindVertexArray(env.vao);gl.drawArrays(gl.TRIANGLES,0,world.length/10);
     gl.bindVertexArray(live.vao);gl.drawArrays(gl.TRIANGLES,0,actors.length/10);
-    if(body)drawSkin(paladin.mirror,reflectedCamera);
+    if(body)drawSkin(heroSkin.mirror,reflectedCamera);
   }
   const contacts=new Float32Array(17*3);
   const bulbs=new Float32Array(80),hues=new Float32Array(60);
@@ -525,7 +535,7 @@ function createRenderer(canvas,art){
       gl.useProgram(shadows.p);gl.uniformMatrix4fv(shadows.cam,false,sun);
       gl.bindVertexArray(env.vao);gl.drawArrays(gl.TRIANGLES,0,world.length/10);
       gl.bindVertexArray(live.vao);gl.drawArrays(gl.TRIANGLES,0,actors.length/10);
-      if(body)drawSkin(paladin.depth,sun);
+      if(body)drawSkin(heroSkin.depth,sun);
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,canvas.width,canvas.height);
     if(realm==='crypt')gl.clearColor(.05,.12,.21,1);
@@ -545,7 +555,7 @@ function createRenderer(canvas,art){
     gl.uniform1i(main.props,1);gl.bindVertexArray(env.vao);gl.drawArrays(gl.TRIANGLES,0,world.length/10);
     gl.uniform1i(main.props,0);gl.bindVertexArray(live.vao);gl.drawArrays(gl.TRIANGLES,0,actors.length/10);
     if(body){
-      const color=paladin.color;
+      const color=heroSkin.color;
       gl.useProgram(color.p);
       gl.uniformMatrix4fv(color.sun,false,sun);
       gl.uniform1f(color.mapScale,curScale);
@@ -556,5 +566,5 @@ function createRenderer(canvas,art){
       drawSkin(color,cam.vp);
     }
   }
-  return {render,setPaladin};
+  return {render,setHero,releaseHeroMesh};
 }

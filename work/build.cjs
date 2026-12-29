@@ -10,24 +10,45 @@ for(const [dir,names,suffix,mime] of [
 ]){
   for(const n of names)assets[n]='data:'+mime+';base64,'+fs.readFileSync(path.join(__dirname,dir,n+'.'+suffix)).toString('base64');
 }
-// A checkout can rebuild from the shipped game without publishing standalone assets.
-const packed=path.resolve(__dirname,'../.omx/paladin/pack.json');
-const bundle=fs.existsSync(packed)?fs.readFileSync(packed,'utf8'):
-  read('../outputs/Frostfall-HD.html').match(/^const paladinPack=(.+);$/m)?.[1];
-if(!bundle)throw Error('Missing paladin data. Restore outputs/Frostfall-HD.html or run pack-paladin.cjs.');
-const files=['combat','geometry','gpu','software','actors','abbey','audio','paladin','render','sigils','app'];
-html=html.replace('/*STYLE*/',()=>read('style.css')).replace('/*ASSETS*/',()=>
-  JSON.stringify(assets)+';\nconst paladinPack='+JSON.stringify(JSON.parse(bundle)));
+// The offline edition is also the reproducible build input on a clean checkout.
+const roster=require('./hero-sources.json'),clips=require('./hero-clips.cjs');
+let embedded;
+function readHero(id){
+  const packed=path.resolve(__dirname,'../.omx',id==='paladin'?'paladin':'roster/'+id,'pack.json');
+  let data;
+  if(fs.existsSync(packed))data=JSON.parse(fs.readFileSync(packed,'utf8'));
+  else{
+    if(!embedded){
+      const game=read('../outputs/Frostfall-HD.html');
+      embedded=JSON.parse(game.match(/^const heroPacks=(.+);$/m)?.[1]||'{}');
+      embedded.paladin=JSON.parse(game.match(/^const paladinPack=(.+);$/m)?.[1]||'null');
+    }
+    data=embedded[id];
+  }
+  if(!data||data.names?.length!==52||!data.low||!data.high||!data.texture||
+    (data.source||'istra-bastion-of-caldera')!==roster[id].source||
+    Object.entries(clips[id]).some(([key,name])=>data.clips?.[key]?.id!==name))
+    throw Error('Missing or outdated game data for '+id+'. Run node work/pack-heroes.cjs '+id);
+  return data;
+}
+const all=Object.fromEntries(Object.keys(roster).map(id=>[id,readHero(id)]));
+function edition({paladin,...heroes}){
+  return html.replace('/*ASSETS*/',()=>JSON.stringify(assets)+';\nconst paladinPack='+JSON.stringify(paladin)+
+    ';\nconst heroPacks='+JSON.stringify(heroes));
+}
+const files=['combat','geometry','gpu','software','actors','abbey','audio','hero-model','hero-gear','render','sigils','app'];
+html=html.replace('/*STYLE*/',()=>read('style.css'));
 for(const name of files){
   html=html.replace('/*'+name.toUpperCase()+'*/',()=>read(name+'.js'));
 }
-if(/\/\*[A-Z]+\*\//.test(html))throw Error('Unresolved template slot');
-const scripts=Array.from(html.matchAll(/<script>([\s\S]*?)<\/script>/g),m=>m[1]);
+const offline=edition(all);
+if(/\/\*[A-Z-]+\*\//.test(offline))throw Error('Unresolved template slot');
+const scripts=Array.from(offline.matchAll(/<script>([\s\S]*?)<\/script>/g),m=>m[1]);
 if(scripts.length!==files.length+1)throw Error('Incomplete script set');
 new vm.Script(scripts.join('\n'));
 fs.mkdirSync(out,{recursive:true});
 const game=path.join(out,'Frostfall-HD.html');
-fs.writeFileSync(game,html);
+fs.writeFileSync(game,offline);
 
 // Pure Node.js PNG generator for crisp gothic Frostfall PWA icons (192x192, 512x512).
 function encodePng(size){
@@ -99,8 +120,17 @@ function encodePng(size){
 
 const site=path.resolve(__dirname,'../site/dist');
 if(!process.argv[2]){
-  fs.mkdirSync(site,{recursive:true});
-  const pwaHtml=html
+  // Browser clients request only the selected character. Content addressing keeps
+  // cached meshes, their rigs and motion data together across PWA upgrades.
+  fs.mkdirSync(path.join(site,'heroes'),{recursive:true});
+  const urls={};
+  for(const [id,data] of Object.entries(all)){
+    const bytes=zlib.deflateSync(JSON.stringify(data),{level:3});
+    const key=crypto.createHash('sha256').update(bytes).digest('hex').slice(0,12);
+    urls[id]='./heroes/'+id+'-'+key+'.bin';
+    fs.writeFileSync(path.join(site,urls[id]),bytes);
+  }
+  const pwaHtml=edition(urls)
     .replace(/<link rel="apple-touch-icon"[^>]*>/,'<link rel="apple-touch-icon" href="./icon-192.png">')
     .replace(/<link rel="manifest"[^>]*>/,'<link rel="manifest" href="./manifest.webmanifest">');
   const hash=crypto.createHash('sha256').update(pwaHtml).digest('hex').slice(0,10);
@@ -108,9 +138,9 @@ if(!process.argv[2]){
   fs.writeFileSync(path.join(site,'icon-192.png'),encodePng(192));
   fs.writeFileSync(path.join(site,'icon-512.png'),encodePng(512));
   fs.writeFileSync(path.join(site,'manifest.webmanifest'),JSON.stringify({
-    name:'서리의 잔향 4.0 · 빛의 성기사',
+    name:'서리의 잔향 4.1 · 영웅의 서약',
     short_name:'서리의 잔향',
-    description:'빛의 성기사와 함께하는 3D 생존 액션 RPG. 23명의 영웅과 5개 전장을 만나보세요.',
+    description:'서로 다른 무기와 전투 동작을 갖춘 영웅 23명으로 5개 전장에 도전하는 3D 생존 액션 RPG',
     start_url:'./',
     scope:'./',
     display:'standalone',
@@ -133,6 +163,8 @@ self.addEventListener('activate',e=>{
 });
 self.addEventListener('fetch',e=>{
   if(e.request.method!=='GET')return;
+  // Hero data is cached by the game even on the first visit before SW control.
+  if(new URL(e.request.url).pathname.startsWith('/heroes/'))return;
   e.respondWith(
     fetch(e.request).then(res=>{
       if(res&&res.status===200&&res.type==='basic'){
@@ -146,6 +178,7 @@ self.addEventListener('fetch',e=>{
   fs.writeFileSync(path.join(site,'sw.js'),sw);
   fs.writeFileSync(path.join(site,'vercel.json'),JSON.stringify({
     headers:[
+      {source:'/heroes/(.*)',headers:[{key:'Cache-Control',value:'public, max-age=31536000, immutable'}]},
       {source:'/sw.js',headers:[{key:'Cache-Control',value:'no-cache, no-store, must-revalidate'}]},
       {source:'/manifest.webmanifest',headers:[{key:'Content-Type',value:'application/manifest+json; charset=utf-8'},{key:'Cache-Control',value:'no-cache'}]}
     ]
