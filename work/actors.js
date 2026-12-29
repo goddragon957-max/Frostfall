@@ -600,30 +600,6 @@ function createActors() {
         flask(b,look,1.06);
         b.pop();
       }
-    }else if(cls==='necro'){
-      b.rod([0,40,0],[16,54,0],3.2,2.2,bone);
-      b.rod([16,54,0],[14,72,0],2.2,1.2,bone);
-      b.rod([14,72,0],[-6,78,0],2,.8,edge,1);
-      b.rod([0,40,0],[-14,52,0],2.8,1.5,bone);
-      b.rod([-14,52,0],[-10,68,0],1.6,.3,edge,1);
-      b.rod([6,74,0],[6,60+throb*2,0],.9,.9,edge,1);
-      b.gem(6,54+throb*2,0,7.5,11,7.5,gemA,2);
-      b.orb(0,46,2,5.5,6,5.5,bone);
-      tip=[6,54+throb*2,0];
-    }else if(cls==='chrono'){
-      b.push(0,62,0,0,time*1.1,PI*p.wind);
-      arc(b,0,0,0,18,1.8,0,PI*2,edge,1);
-      b.push(0,0,0,.45,time*1.6,0);
-      arc(b,0,0,0,14,1.1,0,PI*2,gemA,2);
-      b.pop();
-      for(const s of sides){
-        b.tube(0,s*12,0,9.5,9.5,2.6,edge,1);
-        b.rod([0,0,0],[0,s*11,0],1.2,7.2,gemA,2);
-        b.rod([s*8,-12,0],[s*8,12,0],1.1,1.1,edge,1);
-      }
-      b.gem(0,0,0,3.8,5.5,3.8,0xfff6c4,2);
-      b.pop();
-      tip=[0,78,0];
     }else if(cls==='chronist'){
       b.push(0,21,-26,0,0,p.time*.53);
       arc(b,0,0,0,28,1.75,0,PI*2,edge);

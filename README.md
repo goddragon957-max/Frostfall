@@ -93,6 +93,8 @@ node work/build.cjs
 node --test work/*.test.cjs
 ```
 
+브라우저용 JavaScript와 타입 선언은 TypeScript 5.9.3에서 `tsc -p tsconfig.json`으로 검사할 수 있습니다. 검사 시 파일을 생성하지 않습니다.
+
 - PC에서는 `outputs/Frostfall-HD.html`을 브라우저로 열면 인터넷 없이 실행됩니다.
 - 빌드하면 설치형 웹 앱용 `site/dist`도 생성됩니다. 같은 신뢰할 수 있는 Wi-Fi에서 테스트할 때는 `node work/serve.cjs`로 서버를 열고 터미널에 표시된 주소를 휴대폰에서 여세요. 테스트가 끝나면 Ctrl+C로 종료하세요.
 - 브라우저 데이터를 지우거나 다른 주소로 접속하면 기존 기록이 보이지 않을 수 있습니다.

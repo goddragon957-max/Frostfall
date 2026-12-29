@@ -1076,6 +1076,7 @@ function createGame(options = {}) {
     return e;
   }
 
+  /** @param {{x: number, y: number}} [at] */
   function summonMinion(at = p, empowered = false) {
     if (g.minions.length >= 4) return null;
     const ang = rand() * Math.PI * 2;

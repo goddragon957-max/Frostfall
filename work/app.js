@@ -63,8 +63,9 @@ async function start() {
     try{
       const el=document.documentElement;
       if(!document.fullscreenElement&&el.requestFullscreen)await el.requestFullscreen();
-      if(typeof screen!=='undefined'&&screen.orientation&&screen.orientation.lock){
-        await screen.orientation.lock('landscape');
+      const orientation=typeof screen!=='undefined'&&screen.orientation;
+      if(orientation&&'lock' in orientation&&typeof orientation.lock==='function'){
+        await orientation.lock('landscape');
       }
       toast('가로 전체화면 모드 적용');
     }catch{
@@ -655,20 +656,20 @@ async function start() {
       '<div class="secTitle" style="margin:4px 0 6px">인벤토리 <small>엘리트·보스 처치 시 드랍</small></div>'+
       '<div class="gearInvList">'+invHtml+'</div>'+
       '<div class="actions"><button id="btnSalvageCommon">일반 일괄 분해</button><button id="btnSalvageRare">희귀 이하 분해</button><button id="gearClose" class="primary">닫기</button></div>';
-    inner.querySelectorAll('[data-equip]').forEach(b=>b.onclick=()=>{
+    inner.querySelectorAll('[data-equip]').forEach(b=>b.addEventListener('click',()=>{
       if(createGame.equipGear(meta,b.getAttribute('data-equip'))){saveMeta();play('shatter',.22,1.3);vibrate(14);updateLobby();renderGearModal()}
-    });
-    inner.querySelectorAll('[data-unequip]').forEach(b=>b.onclick=()=>{
+    }));
+    inner.querySelectorAll('[data-unequip]').forEach(b=>b.addEventListener('click',()=>{
       if(createGame.unequipGear(meta,b.getAttribute('data-unequip'))){saveMeta();play('rush',.18,1.1);updateLobby();renderGearModal()}
-    });
-    inner.querySelectorAll('[data-up]').forEach(b=>b.onclick=()=>{
+    }));
+    inner.querySelectorAll('[data-up]').forEach(b=>b.addEventListener('click',()=>{
       const res=createGame.upgradeGear(meta,b.getAttribute('data-up'));
       if(res.ok){saveMeta();play('shatter',.3,1.45);vibrate([16,20,24]);toast('장비 강화 성공! +'+res.plus);updateLobby();renderGearModal()}
-    });
-    inner.querySelectorAll('[data-salvage]').forEach(b=>b.onclick=()=>{
+    }));
+    inner.querySelectorAll('[data-salvage]').forEach(b=>b.addEventListener('click',()=>{
       const res=createGame.salvageGear(meta,b.getAttribute('data-salvage'));
       if(res.ok){saveMeta();play('strike',.22,1.2);toast('분해 완료: +'+res.gold+'G · 파편 +'+res.shards);updateLobby();renderGearModal()}
-    });
+    }));
     const sc=$('btnSalvageCommon');if(sc)sc.onclick=()=>{
       const r=createGame.salvageByRarity(meta,'common');
       if(r.count){saveMeta();play('strike',.26,1.1);toast('일반 장비 '+r.count+'개 분해 (+'+r.gold+'G · 💎'+r.shards+')');updateLobby();renderGearModal()}
@@ -710,15 +711,15 @@ async function start() {
       '<div class="tabRow"><button data-tab="achievements"'+(codexTab==='achievements'?' class="active"':'')+'>🏆 업적 ('+achs.filter(a=>a.done).length+'/'+achs.length+')</button><button data-tab="monsters"'+(codexTab==='monsters'?' class="active"':'')+'>👹 몬스터·보스</button><button data-tab="weapons"'+(codexTab==='weapons'?' class="active"':'')+'>⚔ 무기·진화</button></div>'+
       body+
       '<div class="actions"><button id="codexClose" class="primary">닫기</button></div>';
-    inner.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{codexTab=b.getAttribute('data-tab');renderCodexModal()});
-    inner.querySelectorAll('[data-claim]').forEach(b=>b.onclick=()=>{
+    inner.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{codexTab=b.getAttribute('data-tab');renderCodexModal()}));
+    inner.querySelectorAll('[data-claim]').forEach(b=>b.addEventListener('click',()=>{
       const res=createGame.claimAchievement(meta,b.getAttribute('data-claim'));
       if(res.ok){
         saveMeta();play('loot',.35,1.2);vibrate([20,30,40]);
         toast('업적 보상 획득! +'+res.gold+'G · 💎'+res.shards+(res.gear?' · ★전설 '+res.gear.name:''));
         updateLobby();renderCodexModal();
       }
-    });
+    }));
     const cc=$('codexClose');if(cc)cc.onclick=()=>{panel.close();dialogMode='';updateLobby()};
   }
 
@@ -731,13 +732,13 @@ async function start() {
   }
   function bindVolumeSliders(){
     const sb=$('slBgm'),ss=$('slSfx');
-    if(sb)sb.oninput=()=>{
+    if(sb instanceof HTMLInputElement)sb.oninput=()=>{
       const v=Number(sb.value)/100;meta.bgmVol=v;
       if($('valBgm'))$('valBgm').textContent=sb.value+'%';
       if(soundEngine)soundEngine.setBgmVolume(v);
       saveMeta();
     };
-    if(ss)ss.oninput=()=>{
+    if(ss instanceof HTMLInputElement)ss.oninput=()=>{
       const v=Number(ss.value)/100;meta.sfxVol=v;
       if($('valSfx'))$('valSfx').textContent=ss.value+'%';
       if(soundEngine)soundEngine.setSfxVolume(v);
