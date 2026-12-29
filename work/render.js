@@ -4,6 +4,7 @@ function createView(canvas,radar,art,play){
   const overlay=/** @type {HTMLCanvasElement} */(document.getElementById('fx')),c=overlay.getContext('2d'),m=radar.getContext('2d');
   let staticMesh=new Geometry(),worldKey='';
   const b=new Geometry(),rig=createActors();
+  const paladin=createPaladin(renderer,rig);
   const {sin,cos,PI,abs,min,max,hypot,exp,atan2}=Math,TAU=2*PI,iso=.74;
   const clamp=(v,a=0,d=1)=>max(a,min(d,v)),mix=(a,k,f)=>a+(k-a)*f;
   const angle=(a,d,f)=>a+atan2(sin(d-a),cos(d-a))*f;
@@ -40,7 +41,7 @@ function createView(canvas,radar,art,play){
     const portraitZoom=w<h?(currentSurvivors?1.16:1.08):1;
     const f=clamp(w/h*2.56,2.36,5.35);
     const portrait=w<=h;
-    const dist=showcase?f*(portrait?400:178):clamp(1930/orbit.zoom*portraitZoom,640,2950);
+    const dist=showcase?f*(portrait?436:178):clamp(1930/orbit.zoom*portraitZoom,640,2950);
     const kick=(Math.random()-.5)*shake;
     const tx=focus[0],tz=focus[2],ty=showcase?79:focus[1];
     const eye=[tx+dist*sin(orbit.yaw)*cos(orbit.tilt),ty+dist*sin(orbit.tilt),tz+dist*cos(orbit.yaw)*cos(orbit.tilt)];
@@ -208,6 +209,7 @@ function createView(canvas,radar,art,play){
     }
   }
   function signal(e){
+    paladin.signal(e);
     const x=e.x,z=e.y/iso;
     const add=duration=>{if(effects.length<90)effects.push({...e,z,t:duration,duration})};
     if(e.type==='cast'){
@@ -316,7 +318,8 @@ function createView(canvas,radar,art,play){
     b.push(x+dx,s.death>1.65?-(s.death-1.65)*92:0,z+dz,0,s.yaw);
     b.tint=hurt>.65?[1.6,1.8,2,.7]:(a.frozen>0||frozenByTime)?[.19,.76,1,.56]:a.hit>0&&hero?[1,.19,.13,.46]:null;
     const drawTime=frozenByTime?0:clock;
-    const out=rig.draw(b,a,{...s,time:drawTime,dt,attack,hurt,death:clamp(s.death),dash:clamp((a.dash||0)/.17)});
+    const pose={...s,time:drawTime,dt,attack,hurt,death:clamp(s.death),dash:clamp((a.dash||0)/.17)};
+    const out=(hero&&a.heroClass==='paladin'&&paladin.draw(b,pose,showcase,quality))||rig.draw(b,a,pose);
     b.tint=null;b.pop();
     if(s.dead)return;
     if(minion){
@@ -725,6 +728,7 @@ function createView(canvas,radar,art,play){
   }
 
   function draw(g,dt,hover,dest,preview=null){
+    paladin.begin();
     const key=g.mapSize||'classic';
     if(!embers||worldKey!==key)createWorld(g.boundary,key);
     updateQuality(performance.now());
@@ -894,12 +898,15 @@ function createView(canvas,radar,art,play){
     if((mapUpdate-=dt)<=0){minimap(g);mapUpdate=currentSurvivors?.1:.06}
   }
   function reset(){
+    paladin.reset();
     poses.clear();hits.clear();lastSparks.clear();effects=[];particles=[];streaks=[];shake=flash=impact=red=0;
     focus[0]=1050;focus[2]=700/iso;goal={...home};orbit={...home};camera();mapUpdate=0;
   }
   function stats(){
+    const model=paladin.stats();
     return {
-      triangles:lastTriangles,
+      triangles:lastTriangles+model.triangles,
+      paladin:model,
       fps:Math.round(1000/max(1,frameMs)),
       frameMs:Number(frameMs.toFixed(1)),
       quality,
@@ -909,5 +916,5 @@ function createView(canvas,radar,art,play){
     };
   }
   resize();
-  return {draw,signal,resize,input,dragTarget,pick,rotate,zoom,center,reset,stats,setShowcase,toWorld:(x,y)=>V3.ground(cam,x,y,w,h)};
+  return {draw,signal,resize,input,dragTarget,pick,rotate,zoom,center,reset,stats,setShowcase,setPaladinQuality:paladin.setQuality,toWorld:(x,y)=>V3.ground(cam,x,y,w,h)};
 }

@@ -143,6 +143,7 @@ dialog .rule{margin-bottom:13px}
 .skill .iconArt.emblem{display:grid;place-items:center;color:var(--tone);background:radial-gradient(color-mix(in srgb,var(--tone) 28%,var(--ink)),var(--ink) 80%)}
 .emblem svg{width:88%;height:auto;filter:drop-shadow(0 0 3px var(--tone))}
 .clsCard strong{font-weight:500;font-size:clamp(11px,1.1vw,14px);color:var(--silver);white-space:nowrap}
+.clsCard[data-class="paladin"] strong::after{content:"HD";margin-left:3px;font:700 9px var(--sans);color:var(--gold);vertical-align:top}
 .clsCard.selected,.clsCard:hover,#realms [aria-pressed=true],#realms button:hover{border-color:var(--gold);color:var(--bright);background:linear-gradient(160deg,#473924,#23202a 80%)}
 .clsCard.selected strong{color:var(--bright);font-weight:bold}
 .clsCard.locked{border-style:dashed}.clsCard.locked strong{color:#bca781}
@@ -381,6 +382,14 @@ dt{color:var(--gold);font-weight:bold}
 .volGroup{display:grid;gap:9px;margin:10px 0;text-align:left;padding:9px 12px;background:#10121a;border:1px solid #483d30;border-radius:4px}
 .volRow{display:grid;grid-template-columns:86px 1fr 40px;align-items:center;gap:8px;font-size:12.5px;color:var(--paper)}
 .volRow input[type=range]{width:100%;accent-color:#dfbf83;cursor:pointer}
+.qualityRow{display:grid;grid-template-columns:auto repeat(3,minmax(0,1fr));align-items:center;gap:4px;font-size:12px}
+.qualityRow strong{margin-right:4px}
+.qualityRow label{display:flex;gap:4px;align-items:center;justify-content:center;min-height:36px;background:var(--ink);border:1px solid transparent;border-radius:3px;cursor:pointer}
+.qualityRow input{margin:0;accent-color:var(--gold);cursor:pointer}
+.qualityRow input:checked+span{color:var(--bright);font-weight:700}
+.qualityRow label:has(:checked){background:color-mix(in srgb,var(--bronze) 24%,var(--ink));border-color:var(--bronze)}
+.qualityRow label:focus-within{outline:2px solid var(--bright)}
+#paladinStatus{color:var(--silver);font-size:12px;word-break:keep-all}
 
 /* Post-Run Combat DPS Report */
 .dpsReport{margin-top:10px;padding:9px 11px;background:#0f121a;border:1px solid #4e4130;border-radius:4px;text-align:left}

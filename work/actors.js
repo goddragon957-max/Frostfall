@@ -1628,5 +1628,5 @@ function createActors() {
     b.pop();
     return out;
   }
-  return {draw};
+  return {draw,greatsword};
 }

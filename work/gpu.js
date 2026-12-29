@@ -18,7 +18,29 @@ function createRenderer(canvas,art){
       bary=corner==0?vec3(1.,0.,0.):corner==1?vec3(0.,1.,0.):vec3(0.,0.,1.);
       gl_Position=camera*vec4(position,1.);
     }`;
-  const fragment=`#version 300 es
+  // A dedicated vertex program keeps palette lookups out of the scenery and horde draws.
+  const skinVS=`#version 300 es
+    layout(location=0) in vec3 position;
+    layout(location=1) in vec3 normal;
+    layout(location=2) in vec2 uv;
+    layout(location=3) in uvec4 joints;
+    layout(location=4) in vec4 weights;
+    layout(std140) uniform Palette { mat4 bone[52]; };
+    uniform mat4 camera;
+    out vec3 pos;
+    out vec3 n;
+    out vec4 surface;
+    out vec3 bary;
+    void main(){
+      mat4 skin=weights.x*bone[joints.x]+weights.y*bone[joints.y]
+               +weights.z*bone[joints.z]+weights.w*bone[joints.w];
+      pos=(skin*vec4(position,1.)).xyz;
+      n=normalize(mat3(skin)*normal);
+      surface=vec4(uv,0.,0.);
+      bary=vec3(0.);
+      gl_Position=camera*vec4(pos,1.);
+    }`;
+  const fragment=`
     precision highp float;
     precision highp sampler2DShadow;
     in vec3 pos;
@@ -122,8 +144,17 @@ function createRenderer(canvas,art){
     void main(){
       vec3 v=normalize(eye-pos);
       vec3 N=normalize(dot(v,n)<0.?-n:n);
+      #ifdef PALADIN
+      int mat=0;
+      vec3 base=texture(armor,surface.xy,-.3).rgb;
+      float brass=smoothstep(.045,.2,base.r-base.b);
+      float metal=max(brass,smoothstep(.14,.47,base.g));
+      base*=mix(vec3(1.10,1.21,1.34),vec3(1.44,1.27,.94),brass);
+      base=mix(base,hitTint.rgb,hitTint.a);
+      #else
       int mat=int(surface.w+.5);
       vec3 base=surface.rgb;
+      #endif
       float eyeDist=length(eye-pos);
       if(props&&pos.y>20.){
         vec2 delta=pos.xz-target.xz,front=normalize(eye.xz-target.xz);
@@ -151,6 +182,10 @@ function createRenderer(canvas,art){
         if(surface.z>.5)base=mix(base,surface.z<1.5?vec3(1.6,1.8,2.):surface.z<2.5?vec3(.19,.76,1.):vec3(1.,.19,.13),.58);
       }
       float gloss=.048,gain=1.,pool=0.,contact=1.;
+      #ifdef PALADIN
+      gloss=mix(.1,.68,metal);
+      gain=1.27;
+      #endif
       float radius=length(pos.xz-vec2(1050.,945.946));
       vec3 lake=vec3(0.);
       if(mat==4){
@@ -236,6 +271,13 @@ function createRenderer(canvas,art){
       if(!props){
         illumination+=.17;
         reflected+=vec3(.19,.32,.43)*rim;
+        #ifdef PALADIN
+        // A cool sky reflection breaks up the dark steel against the stone floor.
+        float horizon=reflect(-v,N).y;
+        float skyBand=smoothstep(-.05,.24,horizon)*(1.-smoothstep(.33,.82,horizon));
+        reflected+=mix(vec3(.16,.22,.32),vec3(.36,.22,.08),brass)*metal*(.21+skyBand);
+        reflected+=vec3(1.,.68,.28)*rim*(.19+.39*metal);
+        #endif
         if(mat==5||mat==6){
           reflected+=base*(mat==5?.42:.69)*fresnel*fresnel;
           gain*=.68+.32*smoothstep(0.,84.,pos.y);
@@ -287,15 +329,16 @@ function createRenderer(canvas,art){
     if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh));
     return sh;
   }
-  function program(frag){
+  function program(frag,skinned=false){
     const p=gl.createProgram();
-    gl.attachShader(p,compile(gl.VERTEX_SHADER,vs));gl.attachShader(p,compile(gl.FRAGMENT_SHADER,frag));gl.linkProgram(p);
+    const header='#version 300 es\n'+(skinned?'#define PALADIN\nuniform highp sampler2D armor;\nuniform highp vec4 hitTint;\n':'');
+    gl.attachShader(p,compile(gl.VERTEX_SHADER,skinned?skinVS:vs));gl.attachShader(p,compile(gl.FRAGMENT_SHADER,header+frag));gl.linkProgram(p);
     if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));
     const loc=name=>gl.getUniformLocation(p,name);
-    return {p,time:loc('time'),viewport:loc('viewport'),feet:loc('feet[0]'),footCount:loc('footCount'),cam:loc('camera'),props:loc('props'),eye:loc('eye'),target:loc('target'),sun:loc('sunMatrix'),bulbs:loc('bulbs[0]'),hues:loc('hues[0]'),count:loc('count'),mapScale:loc('mapScale'),realm:loc('realm'),timeStop:loc('timeStop')};
+    return {p,time:loc('time'),viewport:loc('viewport'),feet:loc('feet[0]'),footCount:loc('footCount'),cam:loc('camera'),props:loc('props'),eye:loc('eye'),target:loc('target'),sun:loc('sunMatrix'),bulbs:loc('bulbs[0]'),hues:loc('hues[0]'),count:loc('count'),mapScale:loc('mapScale'),realm:loc('realm'),timeStop:loc('timeStop'),hitTint:loc('hitTint')};
   }
-  const main=program(fragment),shadows=program('#version 300 es\nprecision highp float;void main(){}');
-  const bounce=program(`#version 300 es
+  const depthFragment='precision highp float;void main(){}';
+  const reflectionFragment=`
     precision highp float;
     in vec3 pos;
     in vec3 n;
@@ -306,10 +349,15 @@ function createRenderer(canvas,art){
       float lit=.39+.47*max(0.,dot(normalize(n),vec3(-.49,.81,-.32)));
       int material=int(surface.a+.5);
       float energy=material==2?1.8:material==7?1.12:lit;
+      #ifdef PALADIN
+      vec3 tint=mix(texture(armor,surface.xy).rgb,hitTint.rgb,hitTint.a);
+      #else
       vec3 tint=surface.rgb;
       if(surface.a>8.5)tint=surface.a>10.5?vec3(.42,.48,.54):surface.a<9.5?vec3(.06,.19,.31):vec3(.27,.055,.07);
+      #endif
       pixel=vec4(tint*energy,1.);
-    }`);
+    }`;
+  const main=program(fragment),shadows=program(depthFragment),bounce=program(reflectionFragment);
   gl.useProgram(main.p);
   function texture(src,i,name){
     gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
@@ -342,32 +390,114 @@ function createRenderer(canvas,art){
     return {vao,buffer};
   }
   const env=batch(),live=batch();let saved=null;
+  const bodyMeshes=new WeakMap(),noTint=new Float32Array(4);
+  let body=null,paladin=null,skinFailed=false;
+  function prepareSkin(){
+    const color=program(fragment,true),mirror=program(reflectionFragment,true),depth=program(depthFragment,true);
+    for(const shader of [color,mirror,depth]){
+      gl.uniformBlockBinding(shader.p,gl.getUniformBlockIndex(shader.p,'Palette'),0);
+      gl.useProgram(shader.p);
+      gl.uniform1i(gl.getUniformLocation(shader.p,'armor'),7);
+      gl.uniform1i(gl.getUniformLocation(shader.p,'depthTex'),2);
+    }
+    const palette=gl.createBuffer(),albedo=gl.createTexture();
+    gl.bindBuffer(gl.UNIFORM_BUFFER,palette);
+    gl.bufferData(gl.UNIFORM_BUFFER,52*16*4,gl.DYNAMIC_DRAW);
+    gl.bindBufferBase(gl.UNIFORM_BUFFER,0,palette);
+    return {color,mirror,depth,palette,albedo,source:null};
+  }
+  function bindSkinMesh(mesh){
+    const cached=bodyMeshes.get(mesh);
+    if(cached)return cached;
+    const vao=gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER,mesh.vertices,gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,mesh.indices,gl.STATIC_DRAW);
+    for(let i=0;i<5;i++)gl.enableVertexAttribArray(i);
+    gl.vertexAttribPointer(0,3,gl.FLOAT,false,40,0);
+    gl.vertexAttribPointer(1,3,gl.FLOAT,false,40,12);
+    gl.vertexAttribPointer(2,2,gl.FLOAT,false,40,24);
+    gl.vertexAttribIPointer(3,4,gl.UNSIGNED_BYTE,40,32);
+    gl.vertexAttribPointer(4,4,gl.UNSIGNED_BYTE,true,40,36);
+    const batch={vao,count:mesh.indices.length,tint:noTint};
+    bodyMeshes.set(mesh,batch);
+    return batch;
+  }
+  function setPaladin(pose){
+    body=null;
+    if(!pose||skinFailed||!pose.texture||!pose.mesh?.indices?.length||!pose.mesh.vertices?.byteLength||
+      pose.mesh.vertices.byteLength%40||pose.skin?.length!==52*16)return false;
+    try{
+      if(!paladin)paladin=prepareSkin();
+      if(paladin.source!==pose.texture){
+        gl.activeTexture(gl.TEXTURE7);
+        try{
+          gl.bindTexture(gl.TEXTURE_2D,paladin.albedo);
+          gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,pose.texture);
+          gl.generateMipmap(gl.TEXTURE_2D);
+          gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+          paladin.source=pose.texture;
+        }finally{
+          // Reflection target reallocation operates on unit four.
+          gl.activeTexture(gl.TEXTURE4);
+        }
+      }
+      gl.bindBuffer(gl.UNIFORM_BUFFER,paladin.palette);
+      gl.bufferSubData(gl.UNIFORM_BUFFER,0,pose.skin);
+      body=bindSkinMesh(pose.mesh);
+      body.tint=pose.tint||noTint;
+      return true;
+    }catch(error){
+      skinFailed=true;
+      console.warn('Paladin skin unavailable, using the standard rig.',error);
+      return false;
+    }
+  }
+  function drawSkin(shader,camera){
+    gl.useProgram(shader.p);
+    gl.uniformMatrix4fv(shader.cam,false,camera);
+    if(shader.hitTint)gl.uniform4fv(shader.hitTint,body.tint);
+    gl.bindVertexArray(body.vao);
+    gl.drawElements(gl.TRIANGLES,body.count,gl.UNSIGNED_SHORT,0);
+  }
   // A reduced-resolution reflection pass avoids a second full lighting pass.
-  const pond=gl.createFramebuffer(),zbuf=gl.createRenderbuffer(),water=gl.createTexture();
+  const pond=gl.createFramebuffer(),pondDepth=gl.createTexture(),water=gl.createTexture();
   gl.activeTexture(gl.TEXTURE4);
+  gl.bindTexture(gl.TEXTURE_2D,pondDepth);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
   gl.bindTexture(gl.TEXTURE_2D,water);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
   for(const key of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,key,gl.CLAMP_TO_EDGE);
   gl.uniform1i(gl.getUniformLocation(main.p,'puddle'),4);
   const reflectedCamera=new Float32Array(16);
-  let rw=0,rh=0,frameCount=0;
+  let rw=0,rh=0,frameCount=0,pondReady=false;
   function reflectScene(cam,world,actors,scaleShift=2){
     gl.bindFramebuffer(gl.FRAMEBUFFER,pond);
     const w=Math.max(1,canvas.width>>scaleShift),h=Math.max(1,canvas.height>>scaleShift);
     if(w!==rw||h!==rh){
       rw=w;rh=h;
+      // Android WebView can reject resizing an attached depth renderbuffer.
+      // Use a depth texture, as in the shadow pass, and restore the water sampler.
+      gl.activeTexture(gl.TEXTURE4);
+      gl.bindTexture(gl.TEXTURE_2D,pondDepth);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.DEPTH_COMPONENT16,w,h,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_SHORT,null);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,pondDepth,0);
+      gl.bindTexture(gl.TEXTURE_2D,water);
       gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
       gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,water,0);
-      gl.bindRenderbuffer(gl.RENDERBUFFER,zbuf);
-      gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,w,h);
-      gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,zbuf);
+      pondReady=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;
     }
+    if(!pondReady)return;
     gl.viewport(0,0,w,h);gl.clearColor(.16,.207,.268,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     reflectedCamera.set(cam.vp);
     for(let j=4;j<8;j++)reflectedCamera[j]*=-1;
     gl.useProgram(bounce.p);gl.uniformMatrix4fv(bounce.cam,false,reflectedCamera);
     gl.bindVertexArray(env.vao);gl.drawArrays(gl.TRIANGLES,0,world.length/10);
     gl.bindVertexArray(live.vao);gl.drawArrays(gl.TRIANGLES,0,actors.length/10);
+    if(body)drawSkin(paladin.mirror,reflectedCamera);
   }
   const contacts=new Float32Array(17*3);
   const bulbs=new Float32Array(80),hues=new Float32Array(60);
@@ -395,6 +525,7 @@ function createRenderer(canvas,art){
       gl.useProgram(shadows.p);gl.uniformMatrix4fv(shadows.cam,false,sun);
       gl.bindVertexArray(env.vao);gl.drawArrays(gl.TRIANGLES,0,world.length/10);
       gl.bindVertexArray(live.vao);gl.drawArrays(gl.TRIANGLES,0,actors.length/10);
+      if(body)drawSkin(paladin.depth,sun);
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,canvas.width,canvas.height);
     if(realm==='crypt')gl.clearColor(.05,.12,.21,1);
@@ -413,6 +544,17 @@ function createRenderer(canvas,art){
     gl.uniform1i(main.count,n);gl.uniform4fv(main.bulbs,bulbs);gl.uniform3fv(main.hues,hues);
     gl.uniform1i(main.props,1);gl.bindVertexArray(env.vao);gl.drawArrays(gl.TRIANGLES,0,world.length/10);
     gl.uniform1i(main.props,0);gl.bindVertexArray(live.vao);gl.drawArrays(gl.TRIANGLES,0,actors.length/10);
+    if(body){
+      const color=paladin.color;
+      gl.useProgram(color.p);
+      gl.uniformMatrix4fv(color.sun,false,sun);
+      gl.uniform1f(color.mapScale,curScale);
+      gl.uniform1i(color.realm,realmId);gl.uniform1f(color.timeStop,timeStop);
+      gl.uniform3fv(color.eye,cam.eye);gl.uniform3fv(color.target,cam.target);
+      gl.uniform1f(color.time,time);
+      gl.uniform1i(color.count,n);gl.uniform4fv(color.bulbs,bulbs);gl.uniform3fv(color.hues,hues);
+      drawSkin(color,cam.vp);
+    }
   }
-  return {render};
+  return {render,setPaladin};
 }

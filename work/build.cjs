@@ -10,8 +10,14 @@ for(const [dir,names,suffix,mime] of [
 ]){
   for(const n of names)assets[n]='data:'+mime+';base64,'+fs.readFileSync(path.join(__dirname,dir,n+'.'+suffix)).toString('base64');
 }
-const files=['combat','geometry','gpu','software','actors','abbey','audio','render','sigils','app'];
-html=html.replace('/*STYLE*/',()=>read('style.css')).replace('/*ASSETS*/',()=>JSON.stringify(assets));
+// A checkout can rebuild from the shipped game without publishing standalone assets.
+const packed=path.resolve(__dirname,'../.omx/paladin/pack.json');
+const bundle=fs.existsSync(packed)?fs.readFileSync(packed,'utf8'):
+  read('../outputs/Frostfall-HD.html').match(/^const paladinPack=(.+);$/m)?.[1];
+if(!bundle)throw Error('Missing paladin data. Restore outputs/Frostfall-HD.html or run pack-paladin.cjs.');
+const files=['combat','geometry','gpu','software','actors','abbey','audio','paladin','render','sigils','app'];
+html=html.replace('/*STYLE*/',()=>read('style.css')).replace('/*ASSETS*/',()=>
+  JSON.stringify(assets)+';\nconst paladinPack='+JSON.stringify(JSON.parse(bundle)));
 for(const name of files){
   html=html.replace('/*'+name.toUpperCase()+'*/',()=>read(name+'.js'));
 }
@@ -102,9 +108,9 @@ if(!process.argv[2]){
   fs.writeFileSync(path.join(site,'icon-192.png'),encodePng(192));
   fs.writeFileSync(path.join(site,'icon-512.png'),encodePng(512));
   fs.writeFileSync(path.join(site,'manifest.webmanifest'),JSON.stringify({
-    name:'서리의 잔향 3.0 · 대성당의 심연',
+    name:'서리의 잔향 4.0 · 빛의 성기사',
     short_name:'서리의 잔향',
-    description:'3개 심연 전장·23영웅·궁극기·장비 파밍·프로시저럴 BGM이 펼쳐지는 3D 뱀서라이크 액션 RPG',
+    description:'빛의 성기사와 함께하는 3D 생존 액션 RPG. 23명의 영웅과 5개 전장을 만나보세요.',
     start_url:'./',
     scope:'./',
     display:'standalone',

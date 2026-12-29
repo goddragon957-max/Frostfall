@@ -1,4 +1,4 @@
-# 서리의 잔향 3.0 · 대성당의 심연 (Frostfall HD)
+# 서리의 잔향 4.0 · 빛의 성기사 (Frostfall HD)
 
 > 라이브 PWA: https://frostfall-survivors.vercel.app
 
@@ -8,6 +8,32 @@
 - **잿빛 봉인 돌파**: 세 곳의 봉인을 찾아 돌파하고 스테이지 최종 보스와 맞섭니다.
 
 서바이버즈 승리 시 보상이 바로 저장됩니다. 무한 모드는 같은 판으로 이어지며, 전투가 끝나거나 로비로 돌아오면 승리 이후 추가로 획득한 보상만 반영됩니다.
+
+## 4.0 성기사
+
+로비에서 **성기사 HD**를 선택하면 새 갑옷과 검·방패를 볼 수 있습니다. 대기, 달리기, 기본 공격, 강타, 방어, 힘 모으기, 피격 동작을 52개 관절로 재생합니다. 검과 방패는 손목을 따라 움직이고 검 끝의 빛과 궤적은 기존 전투 판정에 맞춰집니다. 다른 영웅의 모델과 전투 수치는 그대로입니다.
+
+**설정 → 성기사 모델**에서 화질을 선택할 수 있습니다. 선택값은 진행 기록과 별도로 이 브라우저에 저장됩니다.
+
+| 설정 | 표시 방식 |
+| --- | --- |
+| 자동 (기본) | 모바일과 전투에서 삼각형 9,615개, 화면이 넓고 렌더링 여유가 있는 PC 로비에서 22,039개 |
+| 고화질 | 로비와 전투 모두 22,039개 |
+| 경량 | 기존 성기사 모델을 사용하며 새 모델을 불러오지 않음 |
+
+WebGL2나 압축 해제가 지원되지 않거나 새 모델을 불러오지 못하면 기존 성기사가 표시됩니다. 단일 HTML에 모델 데이터가 포함되어 있으므로 경량 설정에서도 다운로드 크기는 같습니다.
+
+### 모바일 환경 확인
+
+Android 36.1 에뮬레이터의 WebView 134에서 844×390 화면, DPR 2, 1477×683 렌더 버퍼로 측정했습니다. 대성당 서바이버즈에서 적 36마리를 유지하고 4.3초 예열 후 설정별로 12.5초씩 두 번 측정했습니다. 두 번째에는 실행 순서를 뒤집었습니다.
+
+| 설정 | 1차 FPS | 2차 FPS | 합산 FPS | 프레임 시간 95백분위 |
+| --- | ---: | ---: | ---: | ---: |
+| 자동 | 56.62 | 58.75 | 57.69 | 21.7 ms |
+| 고화질 | 59.73 | 58.63 | 59.18 | 20.4 ms |
+| 경량 | 50.36 | 38.08 | 44.22 | 45.8 ms |
+
+에뮬레이터는 PC의 RTX 5060 가속을 사용합니다. 호스트 부하에 따른 편차가 크므로 실제 휴대폰의 성능이나 설정별 우열을 예측하기 어렵습니다. 6회 실행과 수면 반사 버퍼 크기 변경 24회에서 WebGL 오류가 발생하지 않았습니다.
 
 ## 전장 및 고유 보스 (5개 바이옴)
 
@@ -99,12 +125,29 @@ node --test work/*.test.cjs
 - 빌드하면 설치형 웹 앱용 `site/dist`도 생성됩니다. 같은 신뢰할 수 있는 Wi-Fi에서 테스트할 때는 `node work/serve.cjs`로 서버를 열고 터미널에 표시된 주소를 휴대폰에서 여세요. 테스트가 끝나면 Ctrl+C로 종료하세요.
 - 브라우저 데이터를 지우거나 다른 주소로 접속하면 기존 기록이 보이지 않을 수 있습니다.
 
+### 성기사 모델 출처 및 재빌드
+
+모델과 동작은 OpenGame Game Character Database의 [Istra Bastion of Caldera](https://opengame.io/gcd/istra-bastion-of-caldera)를 사용했습니다. [OpenGame 이용 조건](https://github.com/opengamehq/game-character-database/blob/main/LICENSE.md)에 따라 완성된 게임 안에 포함해 배포합니다. 원본이나 가공한 캐릭터 파일을 별도로 재배포하지 마세요.
+
+일반 빌드는 저장소에 있는 `outputs/Frostfall-HD.html`의 내장 데이터를 재사용합니다. 원본 모델을 다시 가공할 때만 OpenGame에서 애니메이션 포함 GLB를 직접 받아 `.omx/paladin/source.glb`로 저장하고 Blender 4.5와 FFmpeg를 사용할 수 있는 환경에서 다음 순서로 실행합니다. 원본 버전은 `work/pack-paladin.cjs`의 SHA-256으로 확인합니다.
+
+```sh
+blender -b -t 4 --factory-startup --python-exit-code 1 --python work/prepare-paladin.py
+node work/pack-paladin.cjs
+node work/build.cjs
+node --test work/paladin.test.cjs
+```
+
+로컬에 `.omx/paladin/pack.json`이 있으면 빌드가 해당 데이터를 우선 사용합니다. 원본과 가공 중간 파일은 Git에 포함하지 않습니다.
+
 ## 주요 파일
 
 | 파일 | 역할 |
 | --- | --- |
 | `work/combat.js` | 두 모드가 함께 쓰는 영웅 능력, 스킬 판정, 전장 경계, 봉인, 회복 샘과 분출구, 저장 기록 |
 | `work/actors.js` · `work/sigils.js` | 영웅과 무기 모델, 로비의 영웅 문장 |
+| `work/paladin.js` · `work/paladin.test.cjs` | 성기사 화질 전환, 골격 애니메이션, 무기 부착 및 회귀 테스트 |
+| `work/prepare-paladin.py` · `work/pack-paladin.cjs` | 성기사 모델 경량화, 동작 샘플링, 게임용 데이터 압축 |
 | `work/abbey.js` · `work/render.js` | 5개 전장 3D 배경, 날씨·파티클, 보스·소환수·시간정지 연출 |
 | `work/audio.js` | 프로시저럴 다크판타지 Web Audio BGM & 효과음 신시사이저 |
 | `work/geometry.js` · `work/gpu.js` · `work/software.js` | 3D 도형과 카메라, WebGL2 바이옴 셰이더 및 CPU 폴백 렌더러 |

@@ -1,4 +1,9 @@
 declare const resources: Record<string,string>;
+declare const paladinPack: {
+  names: string[], parent: number[], offsets: number[], inverse: string,
+  low: string, high: string, texture: string,
+  clips: Record<string, { id: string, seconds: number, frames: number, data: string }>
+};
 declare var webkitAudioContext: typeof AudioContext | undefined;
 interface Navigator { readonly standalone?: boolean }
 interface Window {
@@ -14,6 +19,7 @@ interface Window {
     openGear: () => void;
     openCodex: () => void;
     openSettings: () => void;
+    setPaladinQuality: (quality: 'auto' | 'high' | 'lite') => void;
     triggerUlt: () => void;
     returnToLobby: () => void;
     saveMeta: () => void;
