@@ -1,0 +1,2 @@
+# Keep embedded source and the offline build byte-identical across checkouts.
+* text=auto eol=lf

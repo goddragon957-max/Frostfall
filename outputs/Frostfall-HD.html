@@ -8617,7 +8617,7 @@ async function start() {
   let skills=defaultSkills;
 
   let meta=createGame.createMeta?createGame.createMeta():{gold:0,shards:0,totalGoldEarned:0,ranks:{},unlocked:['frost','paladin','assassin','pyro'],selectedClass:'frost',selectedRealm:'abbey',autoAttack:false,bgmVol:.45,sfxVol:.85,bestSurvival:0,bestClassic:0,totalKills:0,bossKills:0,evolutions:0,runs:0,maxCombo:0,ultUses:0,gearFound:0,maxGearPlus:0,gear:[],equipped:{weapon:null,armor:null,ring:null,relic:null},codex:{monsters:[],bosses:[],weapons:[],evolutions:[],stagesCleared:[]},achievements:{claimed:[]}};
-  let muted=false,best=0,vibrateOn=true,inLobby=hasLobby,runSettled=false,wakeLock=null;
+  let muted=false,best=0,vibrateOn=true,inLobby=hasLobby,wakeLock=null;
   let crestTaps=0,valkTaps=0,chronoTaps=0,codexTab='achievements';
   const isBossEnemy=e=>Boolean(e&&(e.type==='boss'||e.type==='lich'||e.type==='overlord'));
 
@@ -8883,8 +8883,14 @@ async function start() {
   layout();mobileLayout.addEventListener('change',layout);
 
   function settleRun(){
-    if(runSettled)return;
-    runSettled=true;
+    // Victory and endless share one run. Keep full totals for the HUD and pay only the difference.
+    const paid=g.settlement;
+    if(paid&&paid.endless===g.endless)return;
+    const totals={
+      endless:g.endless, gold:Math.max(0,Math.floor(g.goldEarned||0)), kills:g.kills||0,
+      evolutions:g.evolutionsCount||0, ultUses:g.ultUses||0, gearCount:g.lootedGear?.length||0
+    };
+    g.settlement=totals;
     // Persist Codex discoveries, looted Diablo gear, combo & ult stats across both modes
     meta.codex=meta.codex||{monsters:[],bosses:[],weapons:[],evolutions:[],stagesCleared:[]};
     const addUniq=(arr,val)=>{if(val&&!arr.includes(val))arr.push(val)};
@@ -8904,30 +8910,30 @@ async function start() {
       addUniq(meta.codex.stagesCleared,g.realm||'abbey');
       addUniq(meta.codex.bosses,g.bossType||'boss');
     }
-    if(Array.isArray(g.lootedGear)&&g.lootedGear.length){
+    const newGear=g.lootedGear?.slice(paid?.gearCount||0);
+    if(newGear?.length){
       meta.gear=meta.gear||[];
-      for(const item of g.lootedGear){
+      for(const item of newGear){
         if(!meta.gear.some(x=>x.uid===item.uid)&&meta.gear.length<60)meta.gear.push(item);
       }
-      meta.gearFound=(meta.gearFound||0)+g.lootedGear.length;
+      meta.gearFound=(meta.gearFound||0)+newGear.length;
     }
     meta.maxCombo=Math.max(meta.maxCombo||0,g.maxCombo||0);
-    meta.ultUses=(meta.ultUses||0)+(g.ultUses||0);
+    meta.ultUses+=totals.ultUses-(paid?.ultUses||0);
+    meta.totalKills+=totals.kills-(paid?.kills||0);
     if(currentMode==='survivors'){
-      const earned=Math.max(0,Math.floor(g.goldEarned||0));
+      const earned=totals.gold-(paid?.gold||0);
       meta.gold+=earned;
-      meta.totalGoldEarned=(meta.totalGoldEarned||0)+earned;
-      meta.totalKills+=g.kills||0;
-      meta.runs+=1;
-      if(g.bossDefeated)meta.bossKills=(meta.bossKills||0)+1;
-      if(g.evolutionsCount)meta.evolutions=(meta.evolutions||0)+g.evolutionsCount;
+      meta.totalGoldEarned+=earned;
+      meta.evolutions+=totals.evolutions-(paid?.evolutions||0);
+      if(!paid){
+        meta.runs++;
+        if(g.bossDefeated)meta.bossKills++;
+      }
       if(g.time>meta.bestSurvival)meta.bestSurvival=g.time;
     }else if(g.phase==='won'){
-      meta.bossKills=(meta.bossKills||0)+1;
-      meta.totalKills+=g.kills||0;
+      meta.bossKills++;
       if(!best||g.time<best){best=g.time;meta.bestClassic=best}
-    }else{
-      meta.totalKills+=g.kills||0;
     }
     if(createGame.checkUnlocks){
       const newly=createGame.checkUnlocks(meta);
@@ -9028,7 +9034,7 @@ async function start() {
 
   function startMode(mode){
     currentMode=mode==='survivors'?'survivors':'classic';
-    inLobby=false;runSettled=false;
+    inLobby=false;
     const heroClass=hasLobby?(meta.selectedClass||'frost'):'frost';
     g=createGame({mode:currentMode,heroClass,realm:meta.selectedRealm,mapSize:'grand',meta});
     if(hasLobby){
@@ -9162,7 +9168,7 @@ async function start() {
   }
   function restart(){
     if(hasLobby){startMode(currentMode);return}
-    g=createGame();started=false;runSettled=false;selection=[];pointer=null;hover=null;lastHit=-1;stopTime=0;view.reset();resume();
+    g=createGame();started=false;selection=[];pointer=null;hover=null;lastHit=-1;stopTime=0;view.reset();resume();
     hint.hidden=false;noticeTime=0;$('notice').style.opacity='0';updateHud();
   }
 
@@ -9435,7 +9441,7 @@ async function start() {
           '<p style="margin-top:6px">생존 <b>'+fmtClock(g.time)+'</b>　·　Lv. '+g.p.level+'　·　처치 <b>'+g.kills+'</b>　·　금화 <b style="color:#ffe28a">+'+g.goldEarned+'G</b></p>'+
           (evos.length?'<p style="margin-top:4px;color:#aef4ff">진화 무기: '+evos.join(' · ')+'</p>':'')+
           renderDpsReportHtml();
-        if(win)btn('무한 모드 계속하기',()=>{if(g.continueEndless()){runSettled=false;resume();updateHud()}},true);
+        if(win)btn('무한 모드 계속하기',()=>{if(g.continueEndless()){resume();updateHud()}},true);
         else btn('다시 도전',restart,true);
         btn('🛡 장비실',()=>{panel.close();inLobby=hasLobby;updateLobby();show('gear')});
         btn('⚔ 영구 강화',()=>{panel.close();inLobby=hasLobby;updateLobby();show('shop')});
