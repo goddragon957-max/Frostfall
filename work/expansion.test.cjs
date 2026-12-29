@@ -395,3 +395,89 @@ test('Procedural Web Audio BGM engine operates safely headless across all 5 real
   assert.equal(st.bgmVol, 0.7);
   assert.equal(st.sfxVol, 0.6);
 });
+
+test('Survivors manual mode applies Ice Lance level-ups and Replication Seal (+projectiles) directly to manual clicks', () => {
+  // Frost manual click scales with Ice Lance Lv.1 -> Lv.3 -> Lv.5 + Replication Seal
+  const g = createGame({ mode: 'survivors', heroClass: 'frost', seed: 707 });
+  g.p.inv = 999;
+  const aim = { ax: g.p.x + 260, ay: g.p.y };
+  g.step(dt, { fire: true, manualBasic: true, ...aim });
+  stepFrames(g, 5, { manualBasic: true });
+  assert.equal(g.shots.length, 1, 'Lv.1 frost manual click shoots 1 lance');
+  const dmgLv1 = g.shots[0].damage;
+  const cdLv1 = g.p.cd[0];
+
+  // Upgrade Ice Lance to Lv.3 (2 projectiles, pierce 1, higher damage)
+  g.weapons[0].lv = 3;
+  g.shots.length = 0; g.p.cd[0] = 0;
+  g.step(dt, { fire: true, manualBasic: true, ...aim });
+  stepFrames(g, 5, { manualBasic: true });
+  assert.equal(g.shots.length, 2, 'Lv.3 frost manual click must shoot 2 lances');
+  assert.equal(g.shots[0].pierce, 1, 'Lv.3 frost manual click must gain +1 pierce');
+  assert.ok(g.shots[0].damage > dmgLv1, 'Lv.3 frost manual click must deal more damage');
+
+  // Upgrade Ice Lance to Lv.5 + Replication Seal Lv.2 (+2 projectiles -> 5 total!)
+  g.weapons[0].lv = 5;
+  g.passives.push({ id: 'seal', lv: 2 });
+  g.shots.length = 0; g.p.cd[0] = 0;
+  g.step(dt, { fire: true, manualBasic: true, ...aim });
+  const cdLv5 = g.p.cd[0];
+  stepFrames(g, 5, { manualBasic: true });
+  assert.equal(g.shots.length, 5, 'Lv.5 lance (3) + Seal Lv.2 (+2) must shoot 5 lances on manual click');
+  assert.equal(g.shots[0].pierce, 2);
+  assert.ok(cdLv5 < cdLv1, 'Lv.5 lance must fire faster in manual mode');
+
+  // Verify Replication Seal adds projectiles to manual clicks for other heroes too
+  for (const cid of ['paladin', 'assassin', 'pyro', 'necro', 'stormranger', 'chrono']) {
+    const h = createGame({ mode: 'survivors', heroClass: cid, seed: 708 });
+    h.weapons.length = 0;
+    h.step(dt, { fire: true, manualBasic: true, ax: h.p.x + 250, ay: h.p.y });
+    stepFrames(h, 5, { manualBasic: true });
+    const baseCount = h.shots.length;
+    h.passives.push({ id: 'seal', lv: 1 });
+    h.shots.length = 0; h.p.cd[0] = 0;
+    h.step(dt, { fire: true, manualBasic: true, ax: h.p.x + 250, ay: h.p.y });
+    stepFrames(h, 5, { manualBasic: true });
+    assert.equal(h.shots.length, baseCount + 1, `${cid} manual basic attack must gain +1 projectile from Replication Seal`);
+  }
+});
+
+test('Classic mode level-up rewards apply properly across paladin, assassin, pyro, wraith, valkyrie, necro, stormranger, and chrono', () => {
+  for (const cid of ['frost', 'paladin', 'assassin', 'pyro', 'wraith', 'valkyrie', 'necro', 'stormranger', 'chrono']) {
+    // Test Lv.1 'lance' (+30% basic dmg & +1 pierce)
+    const g1 = createGame({ mode: 'classic', heroClass: cid, seed: 801 });
+    g1.step(dt, { fire: true, ax: g1.p.x + 240, ay: g1.p.y });
+    stepFrames(g1, 5);
+    const beforeDmg = g1.shots[0].damage;
+    const beforePierce = g1.shots[0].pierce;
+    // Clear seal 0 to trigger Lv.2 upgrade modal
+    for (const e of g1.enemies.filter(x => x.seal === 0)) { e.x = g1.p.x + 30; e.y = g1.p.y; e.hp = 1; }
+    g1.step(dt, { q: true });
+    assert.equal(g1.phase, 'upgrade', `${cid} should enter upgrade phase on seal clear`);
+    assert.equal(g1.upgrade('lance'), true);
+    assert.equal(g1.phase, 'play');
+    g1.shots.length = 0; g1.p.cd[0] = 0;
+    g1.step(dt, { fire: true, ax: g1.p.x + 240, ay: g1.p.y });
+    stepFrames(g1, 5);
+    assert.ok(g1.shots[0].damage > beforeDmg, `${cid} classic Lv.1 'lance' must increase basic damage (${beforeDmg} -> ${g1.shots[0].damage})`);
+    assert.equal(g1.shots[0].pierce, beforePierce + 1, `${cid} classic Lv.1 'lance' must add +1 pierce`);
+
+    // Test Lv.1 'nova' (+35% Q radius & +1s freeze)
+    const g2 = createGame({ mode: 'classic', heroClass: cid, seed: 802 });
+    const foe = g2.enemies.find(x => x.seal === 1);
+    foe.x = g2.p.x + 80; foe.y = g2.p.y; foe.hp = 5000;
+    g2.step(dt, { q: true });
+    const baseFreeze = foe.frozen;
+    foe.frozen = 0;
+    const baseNovaR = g2.p.novaRadius;
+    for (const e of g2.enemies.filter(x => x.seal === 0)) { e.x = g2.p.x + 30; e.y = g2.p.y; e.hp = 1; }
+    g2.p.cd.fill(0); g2.p.mp = g2.p.maxMp;
+    g2.step(dt, { q: true });
+    assert.equal(g2.phase, 'upgrade');
+    assert.equal(g2.upgrade('nova'), true);
+    assert.ok(g2.p.novaRadius > baseNovaR * 1.3);
+    foe.frozen = 0; g2.p.cd.fill(0); g2.p.mp = g2.p.maxMp;
+    g2.step(dt, { q: true });
+    assert.ok(foe.frozen > baseFreeze + 0.85, `${cid} classic Lv.1 'nova' must add +1s freeze (${baseFreeze} -> ${foe.frozen})`);
+  }
+});

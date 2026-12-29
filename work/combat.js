@@ -1734,7 +1734,15 @@ function createGame(options = {}) {
     if (!survivors && p.mp < p.cost[index]) { toast('마나가 부족합니다'); return false; }
     if (!survivors) p.mp -= p.cost[index];
     const cdScale = isClassicDefaultFrost ? 1 : getStats().cdMult;
-    p.cd[index] = p.baseCd[index] * cdScale;
+    let skillCd = p.baseCd[index];
+    if (index === 0 && survivors && heroClass === 'frost') {
+      const lanceW = weapons.find(w => w.id === 'lance');
+      if (lanceW) {
+        const mult = lanceW.evolved ? 0.54 : [1.0, 0.88, 0.84, 0.74, 0.66][Math.min(4, Math.max(0, lanceW.lv - 1))];
+        skillCd *= mult;
+      }
+    }
+    p.cd[index] = skillCd * cdScale;
     if (index <= 2) {
       p.cast = 0.16;
       const directed = target && dist(p, target) > 1;
@@ -1746,13 +1754,16 @@ function createGame(options = {}) {
   function releaseClassBasic(angle) {
     const bonusP = p.pierce;
     const lvScale = survivors ? (1 + (p.level - 1) * 0.06) : 1;
+    const lanceMult = p.lance / 26;
+    const extraProj = survivors ? getStats().bonusAmount : 0;
     if (clsDef.shot) {
-      const shot = clsDef.shot, count = shot.count || 1;
+      const shot = clsDef.shot, count = (shot.count || 1) + extraProj;
       const finisher = heroClass === 'monk' && ++punches === 3;
       if (finisher) punches = 0;
-      const damage = Math.round(shot.damage * lvScale * (p.lance / 26) * (finisher ? 2 : 1));
+      const damage = Math.round(shot.damage * lvScale * lanceMult * (finisher ? 2 : 1));
+      const spread = shot.spread || (count > 1 ? 0.13 : 0);
       for (let i = 0; i < count; i++) {
-        const heading = angle + (i - (count - 1) / 2) * (shot.spread || 0);
+        const heading = angle + (i - (count - 1) / 2) * spread;
         projectile(p, shot.type, heading, shot.speed, finisher ? 425 : p.range, damage,
           { ...shot, style: heroClass, pierce: (shot.pierce || 0) + bonusP + (finisher ? 5 : 0) });
       }
@@ -1760,28 +1771,71 @@ function createGame(options = {}) {
     }
     if (heroClass === 'paladin') {
       // Wide golden holy slash wave
-      projectile(p, 'holy', angle, 740, 380, Math.round(36 * lvScale), { pierce: 4 + bonusP, r: 54, kb: 18 });
+      const count = 1 + extraProj;
+      const dmg = Math.round(36 * lvScale * lanceMult);
+      for (let i = 0; i < count; i++) {
+        const heading = angle + (i - (count - 1) / 2) * 0.22;
+        projectile(p, 'holy', heading, 740, 380, dmg, { pierce: 4 + bonusP, r: 54, kb: 18 });
+      }
       emit('swing', p, { id: 0, kind: 'holy', dx: Math.cos(angle), dy: Math.sin(angle) * iso, target: 'hero', r: 95 });
     } else if (heroClass === 'assassin') {
-      // 3-dagger fan throw
-      for (let i = -1; i <= 1; i++) {
-        projectile(p, 'dagger', angle + i * 0.16, 1080, 560, Math.round(21 * lvScale), { pierce: 1 + bonusP, r: 28, critBoost: 0.12, critMult: 2.15, kb: 5 });
+      // 3-dagger fan throw (+ extraProj from seal/gear)
+      const count = 3 + extraProj;
+      const dmg = Math.round(21 * lvScale * lanceMult);
+      for (let i = 0; i < count; i++) {
+        const off = (i - (count - 1) / 2) * 0.16;
+        projectile(p, 'dagger', angle + off, 1080, 560, dmg, { pierce: 1 + bonusP, r: 28, critBoost: 0.12, critMult: 2.15, kb: 5 });
       }
     } else if (heroClass === 'pyro') {
       // Explosive fireball
-      projectile(p, 'pyro', angle, 820, 580, Math.round(34 * lvScale), { pierce: bonusP, splash: 95, r: 36, kb: 14 });
+      const count = 1 + extraProj;
+      const dmg = Math.round(34 * lvScale * lanceMult);
+      for (let i = 0; i < count; i++) {
+        const heading = angle + (i - (count - 1) / 2) * 0.16;
+        projectile(p, 'pyro', heading, 820, 580, dmg, { pierce: bonusP, splash: 95, r: 36, kb: 14 });
+      }
     } else if (heroClass === 'wraith') {
       // 3-way abyssal wave bolts
-      for (let i = -1; i <= 1; i++) {
-        projectile(p, 'abyss', angle + i * 0.2, 860, 620, Math.round(30 * lvScale), { pierce: 2 + bonusP, r: 38, kb: 14 });
+      const count = 3 + extraProj;
+      const dmg = Math.round(30 * lvScale * lanceMult);
+      for (let i = 0; i < count; i++) {
+        const off = (i - (count - 1) / 2) * 0.2;
+        projectile(p, 'abyss', angle + off, 860, 620, dmg, { pierce: 2 + bonusP, r: 38, kb: 14 });
       }
     } else if (heroClass === 'valkyrie') {
       // Twin radiant celestial spears
-      for (const off of [-0.07, 0.07]) {
-        projectile(p, 'light', angle + off, 1120, 650, Math.round(29 * lvScale), { pierce: 3 + bonusP, r: 34, freeze: 0.35, kb: 10 });
+      const count = 2 + extraProj;
+      const dmg = Math.round(29 * lvScale * lanceMult);
+      for (let i = 0; i < count; i++) {
+        const off = (i - (count - 1) / 2) * 0.14;
+        projectile(p, 'light', angle + off, 1120, 650, dmg, { pierce: 3 + bonusP, r: 34, freeze: 0.35, kb: 10 });
       }
     } else {
-      projectile(p, 'ice', angle, 925, p.range, Math.round(p.lance * lvScale), { pierce: bonusP });
+      // Frost Warden: in Survivors manual mode, mirror the upgraded Ice Lance weapon level & Replication Seal!
+      const lanceW = survivors ? weapons.find(w => w.id === 'lance') : null;
+      if (lanceW) {
+        const evo = lanceW.evolved;
+        const lvIdx = Math.min(4, Math.max(0, lanceW.lv - 1));
+        const count = (evo ? 3 : [1, 1, 2, 2, 3][lvIdx]) + extraProj;
+        const baseDmg = evo ? 52 : [26, 35, 38, 50, 62][lvIdx];
+        const pierce = (evo ? 4 : [0, 0, 1, 1, 2][lvIdx]) + bonusP;
+        const speed = evo ? 1060 : 925;
+        const dmg = Math.round(baseDmg * lvScale * lanceMult);
+        for (let i = 0; i < count; i++) {
+          const off = (i - (count - 1) / 2) * 0.12;
+          projectile(p, 'ice', angle + off, speed, p.range, dmg, {
+            pierce, freeze: evo ? 0.7 : 0, evolved: evo, kb: evo ? 11 : 7,
+            weapon: evo ? 'eternal_lance' : 'lance'
+          });
+        }
+      } else {
+        const count = 1 + extraProj;
+        const dmg = Math.round(p.lance * lvScale);
+        for (let i = 0; i < count; i++) {
+          const off = (i - (count - 1) / 2) * 0.12;
+          projectile(p, 'ice', angle + off, 925, p.range, dmg, { pierce: bonusP });
+        }
+      }
     }
   }
 
@@ -1845,21 +1899,22 @@ function createGame(options = {}) {
       }
       return;
     }
+    const extraFreeze = p.freeze - 2;
     if (heroClass === 'paladin') {
       heal(p.maxHp * 0.15);
-      for (const e of g.enemies) if (dist(e, p) <= rad + 26) hit(e, Math.round(105 * lvScale), p, 1.5, { heavy: true, kb: 34 });
+      for (const e of g.enemies) if (dist(e, p) <= rad + 26) hit(e, Math.round(105 * lvScale), p, 1.5 + extraFreeze, { heavy: true, kb: 34, weapon: 'q' });
     } else if (heroClass === 'assassin') {
       p.hasteBuff = 2.0;
-      for (const e of g.enemies) if (dist(e, p) <= rad + 16) hit(e, Math.round(98 * lvScale), p, 0.6, { heavy: true, critBoost: 0.35, critMult: 2.2, kb: 20 });
+      for (const e of g.enemies) if (dist(e, p) <= rad + 16) hit(e, Math.round(98 * lvScale), p, 0.6 + extraFreeze, { heavy: true, critBoost: 0.35, critMult: 2.2, kb: 20, weapon: 'q' });
     } else if (heroClass === 'pyro') {
-      for (const e of g.enemies) if (dist(e, p) <= rad + 36) hit(e, Math.round(135 * lvScale), p, 0.4, { heavy: true, kb: 38 });
+      for (const e of g.enemies) if (dist(e, p) <= rad + 36) hit(e, Math.round(135 * lvScale), p, 0.4 + extraFreeze, { heavy: true, kb: 38, weapon: 'q' });
     } else if (heroClass === 'wraith') {
-      for (const e of g.enemies) if (dist(e, p) <= rad + 42) hit(e, Math.round(145 * lvScale), p, 1.6, { heavy: true, kb: 40 });
+      for (const e of g.enemies) if (dist(e, p) <= rad + 42) hit(e, Math.round(145 * lvScale), p, 1.6 + extraFreeze, { heavy: true, kb: 40, weapon: 'q' });
     } else if (heroClass === 'valkyrie') {
       heal(p.maxHp * 0.20);
-      for (const e of g.enemies) if (dist(e, p) <= rad + 44) hit(e, Math.round(135 * lvScale), p, 2.0, { heavy: true, kb: 32 });
+      for (const e of g.enemies) if (dist(e, p) <= rad + 44) hit(e, Math.round(135 * lvScale), p, 2.0 + extraFreeze, { heavy: true, kb: 32, weapon: 'q' });
     } else {
-      for (const e of g.enemies) if (dist(e, p) <= rad + 22) hit(e, Math.round(93 * lvScale), p, p.freeze);
+      for (const e of g.enemies) if (dist(e, p) <= rad + 22) hit(e, Math.round(93 * lvScale), p, p.freeze, { weapon: 'q' });
     }
   }
 
@@ -1868,7 +1923,8 @@ function createGame(options = {}) {
   }
 
   function poolAt(at, r, duration, damage) {
-    g.pools.push({ x: at.x, y: at.y, r, maxR: r, t: duration, duration, tick: .22,
+    const dur = duration * (survivors ? getStats().durMult : 1);
+    g.pools.push({ x: at.x, y: at.y, r, maxR: r, t: dur, duration: dur, tick: .22,
       damage: Math.round(damage), evolved: false, style: heroClass });
   }
 
@@ -2100,7 +2156,7 @@ function createGame(options = {}) {
             g.orbitals.push({ x: ox, y: oy, r: evo ? 28 : 22, evolved: evo, angle: a });
             for (const e of g.enemies) {
               if (e.hp <= 0 || e.orbitCd > 0) continue;
-              if (dist({ x: ox, y: oy }, e) <= (evo ? 44 : 36) + (e.type === 'boss' ? 24 : 0)) {
+              if (dist({ x: ox, y: oy }, e) <= (evo ? 44 : 36) + (isBoss(e) ? 24 : 0)) {
                 e.orbitCd = evo ? 0.24 : 0.34;
                 hit(e, dmg, { x: p.x, y: p.y }, evo ? 0.35 : 0, { kb: 16, weapon: evo ? 'eternal_orbit' : 'orbit' });
               }
@@ -2120,7 +2176,7 @@ function createGame(options = {}) {
         if (w.cd <= 0) {
           w.cd = interval;
           for (const e of g.enemies) {
-            if (e.hp > 0 && dist(e, p) <= radius + (e.type === 'boss' ? 22 : 12)) {
+            if (e.hp > 0 && dist(e, p) <= radius + (isBoss(e) ? 22 : 12)) {
               hit(e, dmg, p, evo ? 0.35 : 0.18, { kb: evo ? 14 : 10, weapon: evo ? 'soul_eater' : 'aura' });
             }
           }
@@ -2606,7 +2662,7 @@ function createGame(options = {}) {
           for (const i of [1, 2]) p.cd[i] = Math.max(0, p.cd[i] - .6);
           break;
         case 'gunslinger': p.ambushBuff = 1; break;
-        case 'oracle': p.inv = Math.max(p.inv, .8); break;
+        case 'oracle': p.inv = Math.max(p.inv, .8 + (p.longDash ? .2 : 0)); break;
         case 'necro': summonMinion(origin, false); break;
         case 'stormranger': {
           const tgt = nearestEnemies(origin, 720)[0]?.e;
@@ -2617,7 +2673,7 @@ function createGame(options = {}) {
           break;
         }
         case 'chrono':
-          p.inv = Math.max(p.inv, 0.85);
+          p.inv = Math.max(p.inv, 0.85 + (p.longDash ? 0.2 : 0));
           for (const i of [1, 2]) p.cd[i] = Math.max(0, p.cd[i] - 0.8);
           if (p.rewindHealCd <= 0 && p.hp < p.maxHp) {
             heal(p.maxHp * 0.12);

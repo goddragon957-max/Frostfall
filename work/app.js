@@ -442,7 +442,7 @@ async function start() {
       field.setAttribute('aria-label',name+' 전장. 왼쪽에서 이동하고 오른쪽 버튼으로 공격합니다. H 키로 조작법을 엽니다.');
     }
     started=currentMode==='survivors';
-    selection=[];pointer=null;hover=null;lastHit=-1;stopTime=0;
+    selection=[];traySig='';pointer=null;hover=null;lastHit=-1;stopTime=0;
     view.setShowcase?.(false);view.reset();layout();updateLobby();
     if(panel.open)panel.close();
     dialogMode='';clearInput();last=performance.now();
